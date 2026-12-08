@@ -290,13 +290,16 @@ class ResCompany(models.Model):
         for code, name, account_type, reconcile in account_specs:
             acc = Account.search([('code', '=', code), ('company_ids', 'in', [company.id])], limit=1)
             if not acc:
-                acc = Account.create({
+                acc_vals = {
                     'code': code,
                     'name': name,
                     'account_type': account_type,
                     'reconcile': reconcile,
                     'company_ids': [Command.link(company.id)],
-                })
+                }
+                if 'create_asset' in Account._fields:
+                    acc_vals['create_asset'] = 'no'
+                acc = Account.create(acc_vals)
             accounts_by_code[code] = acc
 
         journal_specs = [
