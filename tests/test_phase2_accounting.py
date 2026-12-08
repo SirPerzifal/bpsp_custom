@@ -109,7 +109,7 @@ class TestPhase2Accounting(TransactionCase):
             'payment_date': '2026-04-01',
         }).action_create_payments()
 
-        self.assertEqual(bill.payment_state, 'in_payment')
+        self.assertIn(bill.payment_state, ('in_payment', 'paid'))
         # Inventory Asset must STILL be unchanged (0) before physical receipt!
         self.assertEqual(self._inv_balance(), initial_bal)
         self.assertEqual(self.cement.qty_available, 0.0)

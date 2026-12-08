@@ -76,7 +76,11 @@ class ResCompany(models.Model):
         self._bpsp_set_currency_idr()
         self._bpsp_install_bahasa()
         self._bpsp_set_timezone()
+        self._bpsp_setup_indonesia_coa()
+        self._bpsp_setup_accounting_accounts_and_journals()
         self._bpsp_set_avco()
+        self._bpsp_setup_inventory_valuation()
+        self._bpsp_setup_accounting_master_data()
         self._bpsp_set_warehouse()
         self._bpsp_set_site_route()
         self._bpsp_set_report_layout()
@@ -249,3 +253,139 @@ class ResCompany(models.Model):
                 'record': rule,
                 'noupdate': True,
             }])
+
+    @api.model
+    def _bpsp_setup_indonesia_coa(self):
+        """Ensure Indonesia country and l10n_id chart of accounts are loaded."""
+        company = self.env.company
+        country_id = self.env.ref('base.id', raise_if_not_found=False)
+        if country_id and not company.country_id:
+            company.country_id = country_id
+        if not company.chart_template and company.country_id.code == 'ID':
+            self.env['account.chart.template'].try_loading('id', company=company, install_demo=False)
+
+    @api.model
+    def _bpsp_setup_accounting_accounts_and_journals(self):
+        """Ensure BPSP accounts, Cash/Bank journals, and PPh 4(2) 2.65% tax exist."""
+        company = self.env.company
+        Account = self.env['account.account'].sudo()
+        Journal = self.env['account.journal'].sudo()
+        Tax = self.env['account.tax'].sudo()
+
+        account_specs = [
+            ('100101', 'Kas Besar Umum', 'asset_cash', False),
+            ('100103', 'Kas Besar Villa Foresta', 'asset_cash', False),
+            ('100201', 'Bank IDR - OCBC NISP 343-4', 'asset_cash', False),
+            ('100202', 'Bank IDR - BTN 299-6', 'asset_cash', False),
+            ('100203', 'Bank BPR Sejahtera Batam', 'asset_cash', False),
+            ('100204', 'Bank BNI 888-9', 'asset_cash', False),
+            ('100205', 'Bank BCA 202-4', 'asset_cash', False),
+            ('100402', 'Uang Muka Pembelian (Supplier DP)', 'asset_prepayments', True),
+            ('120100', 'Persediaan Material Konstruksi', 'asset_current', False),
+            ('120200', 'Pekerjaan Dalam Pelaksanaan (WIP)', 'asset_current', False),
+            ('210301', 'Hutang PPh Psl. 4 Ay 2 (2.65%)', 'liability_current', False),
+            ('62030906', 'Biaya PPh Psl. 4 Ay 2', 'expense', False),
+        ]
+        accounts_by_code = {}
+        for code, name, account_type, reconcile in account_specs:
+            acc = Account.search([('code', '=', code), ('company_ids', 'in', [company.id])], limit=1)
+            if not acc:
+                acc = Account.create({
+                    'code': code,
+                    'name': name,
+                    'account_type': account_type,
+                    'reconcile': reconcile,
+                    'company_ids': [Command.link(company.id)],
+                })
+            accounts_by_code[code] = acc
+
+        journal_specs = [
+            ('KBU', 'Kas Besar Umum', 'cash', '100101'),
+            ('KBVF', 'Kas Besar Villa Foresta', 'cash', '100103'),
+            ('OCBC', 'Bank OCBC NISP 343-4', 'bank', '100201'),
+            ('BTN', 'Bank BTN 299-6', 'bank', '100202'),
+            ('BPR', 'Bank BPR Sejahtera Batam', 'bank', '100203'),
+            ('BNI', 'Bank BNI 888-9', 'bank', '100204'),
+            ('BCA', 'Bank BCA 202-4', 'bank', '100205'),
+        ]
+        for jcode, jname, jtype, acc_code in journal_specs:
+            if not Journal.search([('code', '=', jcode), ('company_id', '=', company.id)], limit=1):
+                Journal.create({
+                    'name': jname,
+                    'code': jcode,
+                    'type': jtype,
+                    'default_account_id': accounts_by_code[acc_code].id,
+                    'company_id': company.id,
+                })
+
+        pph_acc = accounts_by_code['210301']
+        if not Tax.search([
+            ('name', '=', 'PPh 4(2) 2.65%'),
+            ('type_tax_use', '=', 'purchase'),
+            ('company_id', '=', company.id),
+        ], limit=1):
+            Tax.create({
+                'name': 'PPh 4(2) 2.65%',
+                'type_tax_use': 'purchase',
+                'amount_type': 'percent',
+                'amount': -2.65,
+                'company_id': company.id,
+                'invoice_repartition_line_ids': [
+                    Command.create({'repartition_type': 'base', 'factor_percent': 100.0}),
+                    Command.create({'repartition_type': 'tax', 'factor_percent': 100.0, 'account_id': pph_acc.id}),
+                ],
+                'refund_repartition_line_ids': [
+                    Command.create({'repartition_type': 'base', 'factor_percent': 100.0}),
+                    Command.create({'repartition_type': 'tax', 'factor_percent': 100.0, 'account_id': pph_acc.id}),
+                ],
+            })
+
+    @api.model
+    def _bpsp_setup_inventory_valuation(self):
+        """Enable Anglo-Saxon accounting and Periodic + AVCO valuation for Construction."""
+        company = self.env.company
+        if 'anglo_saxon_accounting' in company._fields and not company.anglo_saxon_accounting:
+            company.anglo_saxon_accounting = True
+        acc_inv = self.env['account.account'].sudo().search([
+            ('code', '=', '120100'),
+            ('company_ids', 'in', [company.id]),
+        ], limit=1)
+        if acc_inv and 'account_stock_valuation_id' in company._fields and not company.account_stock_valuation_id:
+            company.account_stock_valuation_id = acc_inv
+        if 'account_stock_journal_id' in company._fields and not company.account_stock_journal_id:
+            general_journal = self.env['account.journal'].sudo().search([
+                ('type', '=', 'general'),
+                ('company_id', '=', company.id),
+            ], limit=1)
+            if general_journal:
+                company.account_stock_journal_id = general_journal
+
+        categ = self.env.ref('bpsp_custom.product_category_construction', raise_if_not_found=False)
+        if categ:
+            categs = self.env['product.category'].sudo().search([('id', 'child_of', categ.id)])
+            vals = {'property_cost_method': 'average', 'property_valuation': 'periodic'}
+            if acc_inv:
+                vals['property_stock_valuation_account_id'] = acc_inv.id
+            categs.write(vals)
+
+    @api.model
+    def _bpsp_setup_accounting_master_data(self):
+        """Seed PT BCP customer and Jasa Konstruksi Pembangunan Unit service product."""
+        Partner = self.env['res.partner'].sudo()
+        if not Partner.search([('name', '=', 'PT. Buana Cipta Propertindo (PT BCP)')], limit=1):
+            Partner.create({
+                'name': 'PT. Buana Cipta Propertindo (PT BCP)',
+                'company_type': 'company',
+                'customer_rank': 1,
+            })
+
+        Product = self.env['product.template'].sudo()
+        if not Product.search([('name', '=', 'Jasa Konstruksi Pembangunan Unit')], limit=1):
+            categ = self.env.ref('bpsp_custom.product_category_construction', raise_if_not_found=False)
+            Product.create({
+                'name': 'Jasa Konstruksi Pembangunan Unit',
+                'type': 'service',
+                'sale_ok': True,
+                'purchase_ok': False,
+                'categ_id': categ.id if categ else self.env.ref('product.product_category_all').id,
+            })
