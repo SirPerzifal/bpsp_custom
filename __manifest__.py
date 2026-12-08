@@ -22,6 +22,7 @@ Custom work is the SPK layer, Bahasa Indonesia printouts, and PO PDF tweaks.
         'stock_account',
         'analytic',
         'account_accountant',
+        'account_asset',
         'l10n_id',
         'portal',
     ],
