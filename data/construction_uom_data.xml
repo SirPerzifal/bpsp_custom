@@ -1,0 +1,94 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo noupdate="1">
+    <!-- Activate cubic meter (m³) -->
+    <record id="uom.product_uom_cubic_meter" model="uom.uom">
+        <field name="active" eval="True"/>
+    </record>
+
+    <!-- Length / Bar units -->
+    <record id="uom_batang" model="uom.uom">
+        <field name="name">Batang</field>
+        <field name="relative_factor" eval="1.0"/>
+    </record>
+
+    <record id="uom_ikat_50" model="uom.uom">
+        <field name="name">Ikat (50 btg)</field>
+        <field name="relative_factor" eval="50.0"/>
+        <field name="relative_uom_id" ref="uom_batang"/>
+    </record>
+
+    <record id="uom_ikat_100" model="uom.uom">
+        <field name="name">Ikat (100 btg)</field>
+        <field name="relative_factor" eval="100.0"/>
+        <field name="relative_uom_id" ref="uom_batang"/>
+    </record>
+
+    <!-- Cement & Weight packaging -->
+    <record id="uom_sak_50" model="uom.uom">
+        <field name="name">Sak (50 kg)</field>
+        <field name="relative_factor" eval="50.0"/>
+        <field name="relative_uom_id" ref="uom.product_uom_kgm"/>
+    </record>
+
+    <record id="uom_sak_40" model="uom.uom">
+        <field name="name">Sak (40 kg)</field>
+        <field name="relative_factor" eval="40.0"/>
+        <field name="relative_uom_id" ref="uom.product_uom_kgm"/>
+    </record>
+
+    <record id="uom_pail_20kg" model="uom.uom">
+        <field name="name">Pail (20 kg)</field>
+        <field name="relative_factor" eval="20.0"/>
+        <field name="relative_uom_id" ref="uom.product_uom_kgm"/>
+    </record>
+
+    <record id="uom_pail_20l" model="uom.uom">
+        <field name="name">Pail (20 L)</field>
+        <field name="relative_factor" eval="20.0"/>
+        <field name="relative_uom_id" ref="uom.product_uom_litre"/>
+    </record>
+
+    <!-- Volume / Truckload -->
+    <record id="uom_rit_6m3" model="uom.uom">
+        <field name="name">Rit / Truk (6 m³)</field>
+        <field name="relative_factor" eval="6.0"/>
+        <field name="relative_uom_id" ref="uom.product_uom_cubic_meter"/>
+    </record>
+
+    <!-- Sheet, Roll, Unit packages -->
+    <record id="uom_dus" model="uom.uom">
+        <field name="name">Dus</field>
+        <field name="relative_factor" eval="1.0"/>
+        <field name="relative_uom_id" ref="uom.product_uom_unit"/>
+    </record>
+
+    <record id="uom_lembar" model="uom.uom">
+        <field name="name">Lembar</field>
+        <field name="relative_factor" eval="1.0"/>
+        <field name="relative_uom_id" ref="uom.product_uom_unit"/>
+    </record>
+
+    <record id="uom_roll" model="uom.uom">
+        <field name="name">Roll</field>
+        <field name="relative_factor" eval="1.0"/>
+        <field name="relative_uom_id" ref="uom.product_uom_unit"/>
+    </record>
+
+    <record id="uom_titik" model="uom.uom">
+        <field name="name">Titik</field>
+        <field name="relative_factor" eval="1.0"/>
+        <field name="relative_uom_id" ref="uom.product_uom_unit"/>
+    </record>
+
+    <record id="uom_pcs" model="uom.uom">
+        <field name="name">Pcs</field>
+        <field name="relative_factor" eval="1.0"/>
+        <field name="relative_uom_id" ref="uom.product_uom_unit"/>
+    </record>
+
+    <record id="uom_set" model="uom.uom">
+        <field name="name">Set</field>
+        <field name="relative_factor" eval="1.0"/>
+        <field name="relative_uom_id" ref="uom.product_uom_unit"/>
+    </record>
+</odoo>

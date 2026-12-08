@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Configurable purchase / project roles. Assign users in Settings → Users; do not hardcode logins in business logic. -->
+    <record model="res.groups.privilege" id="res_groups_privilege_bpsp_purchase">
+        <field name="name">BPSP Purchase</field>
+        <field name="sequence">35</field>
+        <field name="category_id" ref="base.module_category_supply_chain"/>
+    </record>
+
+    <record id="group_rfq_manager" model="res.groups">
+        <field name="name">RFQ Manager</field>
+        <field name="sequence">10</field>
+        <field name="privilege_id" ref="res_groups_privilege_bpsp_purchase"/>
+        <field name="implied_ids" eval="[(4, ref('purchase.group_purchase_user'))]"/>
+        <field name="comment">Approve RFQ. After approval the system creates the PO (Phase 1 flow).</field>
+    </record>
+
+    <record id="group_admin_project" model="res.groups">
+        <field name="name">Admin Project</field>
+        <field name="sequence">20</field>
+        <field name="privilege_id" ref="res_groups_privilege_bpsp_purchase"/>
+        <field name="implied_ids" eval="[(4, ref('purchase.group_purchase_user')), (4, ref('project.group_project_user')), (4, ref('product.group_product_manager'))]"/>
+        <field name="comment">Approve PO before confirm. May create products (Phase 1 ACL).</field>
+    </record>
+</odoo>

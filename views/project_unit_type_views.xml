@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_project_unit_type_tree" model="ir.ui.view">
+        <field name="name">project.unit.type.list</field>
+        <field name="model">project.unit.type</field>
+        <field name="arch" type="xml">
+            <list editable="bottom">
+                <field name="name"/>
+                <field name="code"/>
+                <field name="surface_building"/>
+                <field name="surface_ground"/>
+                <field name="description"/>
+                <field name="company_id" groups="base.group_multi_company" optional="hide"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_project_unit_type_form" model="ir.ui.view">
+        <field name="name">project.unit.type.form</field>
+        <field name="model">project.unit.type</field>
+        <field name="arch" type="xml">
+            <form>
+                <sheet>
+                    <div class="oe_title">
+                        <label for="name" string="Unit Type Name"/>
+                        <h1>
+                            <field name="name" placeholder="e.g. Type 36/72"/>
+                        </h1>
+                    </div>
+                    <group>
+                        <group>
+                            <field name="code" placeholder="e.g. T36"/>
+                            <field name="surface_building"/>
+                            <field name="surface_ground"/>
+                        </group>
+                        <group>
+                            <field name="company_id" groups="base.group_multi_company"/>
+                            <field name="active" widget="boolean_toggle"/>
+                        </group>
+                    </group>
+                    <notebook>
+                        <page string="Description">
+                            <field name="description" placeholder="Additional specifications, room counts, building standard notes..."/>
+                        </page>
+                    </notebook>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_project_unit_type" model="ir.actions.act_window">
+        <field name="name">Housing Unit Types</field>
+        <field name="res_model">project.unit.type</field>
+        <field name="view_mode">list,form</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">
+                Create standard housing unit types (e.g. Type 36/72, Type 45/90).
+            </p>
+        </field>
+    </record>
+
+    <menuitem id="menu_project_unit_type"
+        name="Unit Types"
+        parent="project.menu_project_config"
+        action="action_project_unit_type"
+        sequence="25"/>
+</odoo>

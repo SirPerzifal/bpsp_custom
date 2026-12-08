@@ -3,21 +3,98 @@ from odoo import api, fields, models
 
 class ConstructionSPKLine(models.Model):
     _name = 'construction.spk.line'
-    _description = 'Lingkup Pekerjaan SPK'
+    _description = 'SPK Scope of Work Line'
     _order = 'sequence, id'
 
     spk_id = fields.Many2one('construction.spk', required=True, ondelete='cascade')
     sequence = fields.Integer(default=10)
-    name = fields.Text(string='Uraian Pekerjaan', required=True)
-    uom_id = fields.Many2one('uom.uom', string='Satuan')
-    qty = fields.Float(string='Volume', digits='Product Unit')
-    unit_price = fields.Monetary(string='Harga Satuan')
-    subtotal = fields.Monetary(string='Jumlah', compute='_compute_subtotal', store=True)
-    notes = fields.Text(string='Keterangan')
+    discipline_id = fields.Many2one(
+        'construction.discipline',
+        string='Work Discipline',
+        compute='_compute_discipline_id',
+        store=True,
+        readonly=False,
+    )
+    product_id = fields.Many2one(
+        'product.product',
+        string='Product',
+        compute='_compute_product_id',
+        store=True,
+        readonly=False,
+    )
+    name = fields.Text(string='Work Description', required=True)
+    uom_id = fields.Many2one('uom.uom', string='UoM')
+    qty = fields.Float(string='Volume / Qty', digits='Product Unit')
+    price_upah = fields.Monetary(string='Labor Price')
+    price_bahan = fields.Monetary(string='Material Price')
+    price_alat = fields.Monetary(string='Equipment Price')
+    unit_price = fields.Monetary(
+        string='Unit Price',
+        compute='_compute_unit_price',
+        store=True,
+        readonly=False,
+    )
+    subtotal_upah = fields.Monetary(string='Total Labor', compute='_compute_subtotal', store=True)
+    subtotal_bahan = fields.Monetary(string='Total Material', compute='_compute_subtotal', store=True)
+    subtotal_alat = fields.Monetary(string='Total Equipment', compute='_compute_subtotal', store=True)
+    subtotal = fields.Monetary(string='Subtotal', compute='_compute_subtotal', store=True)
+    notes = fields.Text(string='Notes')
     currency_id = fields.Many2one(related='spk_id.currency_id')
     company_id = fields.Many2one(related='spk_id.company_id', store=True)
 
-    @api.depends('qty', 'unit_price')
+    @api.depends('spk_id.discipline_line_ids.discipline_id')
+    def _compute_discipline_id(self):
+        for line in self:
+            if not line.discipline_id and line.spk_id and len(line.spk_id.discipline_line_ids) == 1:
+                line.discipline_id = line.spk_id.discipline_line_ids[0].discipline_id
+
+    @api.depends('discipline_id', 'spk_id.discipline_line_ids.discipline_id')
+    def _compute_product_id(self):
+        Product = self.env['product.product']
+        for line in self:
+            target_discipline = line.discipline_id
+            if not target_discipline and line.spk_id and len(line.spk_id.discipline_line_ids) == 1:
+                target_discipline = line.spk_id.discipline_line_ids[0].discipline_id
+            if not target_discipline:
+                continue
+            if line.product_id and line.product_id.discipline_id == target_discipline:
+                continue
+            product = Product.search([
+                ('discipline_id', '=', target_discipline.id),
+                ('type', '=', 'service'),
+            ], limit=1) or Product.search([
+                ('discipline_id', '=', target_discipline.id),
+            ], limit=1)
+            if product:
+                line.product_id = product
+                if not line.uom_id:
+                    line.uom_id = product.uom_id
+                if not line.name:
+                    line.name = product.name
+
+    @api.onchange('product_id')
+    def _onchange_product_id(self):
+        for line in self:
+            if line.product_id:
+                if not line.discipline_id and line.product_id.discipline_id:
+                    line.discipline_id = line.product_id.discipline_id
+                if not line.uom_id:
+                    line.uom_id = line.product_id.uom_id
+                if not line.name:
+                    line.name = line.product_id.name
+
+    @api.depends('price_upah', 'price_bahan', 'price_alat')
+    def _compute_unit_price(self):
+        for line in self:
+            breakdown = line.price_upah + line.price_bahan + line.price_alat
+            if breakdown:
+                line.unit_price = breakdown
+
+    @api.depends('qty', 'unit_price', 'price_upah', 'price_bahan', 'price_alat')
     def _compute_subtotal(self):
         for line in self:
-            line.subtotal = line.qty * line.unit_price
+            effective_qty = line.qty if line.qty else (1.0 if (line.unit_price or line.price_upah or line.price_bahan or line.price_alat) else 0.0)
+            line.subtotal_upah = effective_qty * line.price_upah
+            line.subtotal_bahan = effective_qty * line.price_bahan
+            line.subtotal_alat = effective_qty * line.price_alat
+            line.subtotal = effective_qty * line.unit_price

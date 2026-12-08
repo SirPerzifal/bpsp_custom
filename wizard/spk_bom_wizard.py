@@ -1,19 +1,29 @@
-from odoo import fields, models
+from odoo import api, fields, models
 from odoo.exceptions import UserError
 
 
 class SPKFromBOMWizard(models.TransientModel):
     _name = 'spk.bom.wizard'
-    _description = 'Muat Material SPK dari BoM'
+    _description = 'Load SPK Materials from BoM'
 
     spk_id = fields.Many2one('construction.spk', required=True)
     bom_id = fields.Many2one('mrp.bom', string='Bill of Materials', required=True)
-    quantity = fields.Float(string='Jumlah Unit', default=1.0, required=True)
+    quantity = fields.Float(string='Unit Quantity', default=1.0, required=True)
+
+    @api.model
+    def default_get(self, fields_list):
+        res = super().default_get(fields_list)
+        spk_id = res.get('spk_id') or self.env.context.get('default_spk_id') or self.env.context.get('active_id')
+        if spk_id:
+            spk = self.env['construction.spk'].browse(spk_id)
+            if spk and spk.total_units_count > 0:
+                res['quantity'] = float(spk.total_units_count)
+        return res
 
     def action_load_materials(self):
         self.ensure_one()
         if self.quantity <= 0:
-            raise UserError(self.env._('Jumlah unit harus lebih dari 0.'))
+            raise UserError(self.env._('Unit quantity must be greater than 0.'))
         material_model = self.env['construction.spk.material']
         for line in self.bom_id.bom_line_ids:
             planned_qty = line.product_qty * self.quantity

@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <template id="report_purchaseorder_document_bpsp" inherit_id="purchase.report_purchaseorder_document">
+        <xpath expr="//t[@t-set='layout_document_title']" position="replace">
+            <t t-set="layout_document_title">
+                <t t-if="o.state in ['draft', 'sent', 'to approve']">Request for Quotation #<span t-field="o.name"/></t>
+                <t t-else="">Purchase Order Confirmation #<span t-field="o.name"/></t>
+            </t>
+        </xpath>
+
+        <xpath expr="//div[@id='informations']" position="replace">
+            <div id="informations" class="row mb-4">
+                <div class="col-6">
+                    <strong class="d-block">Shipping Address:</strong>
+                    <div t-if="o.dest_address_id">
+                        <div t-field="o.dest_address_id"
+                             t-options="{'widget': 'contact', 'fields': ['address', 'name', 'phone'], 'no_marker': True}"/>
+                    </div>
+                    <div t-else="">
+                        <div t-field="o.picking_type_id.warehouse_id.partner_id"
+                             t-options="{'widget': 'contact', 'fields': ['address', 'name', 'phone'], 'no_marker': True}"/>
+                    </div>
+                </div>
+                <div class="col-6">
+                    <strong class="d-block">Vendor:</strong>
+                    <div t-field="o.partner_id"
+                         t-options="{'widget': 'contact', 'fields': ['address', 'name', 'phone'], 'no_marker': True}"/>
+                    <div class="mt-2">
+                        <strong>Our Order Reference:</strong>
+                        <span t-field="o.name"/>
+                    </div>
+                    <div>
+                        <strong>Order Date:</strong>
+                        <span t-if="o.date_approve" t-field="o.date_approve"/>
+                        <span t-else="" t-field="o.date_order"/>
+                    </div>
+                </div>
+            </div>
+        </xpath>
+
+        <xpath expr="//th[@name='th_description']" position="after">
+            <th name="th_date_req" class="text-end"><strong>Date Req.</strong></th>
+        </xpath>
+        <xpath expr="//td[@id='product']" position="after">
+            <td class="text-end">
+                <span t-field="line.date_planned"/>
+            </td>
+        </xpath>
+
+        <xpath expr="//p[@t-field='o.note']" position="after">
+            <div t-if="o.bpsp_receiver_info" class="mt-2">
+                <strong>Penerima:</strong>
+                <span t-field="o.bpsp_receiver_info"/>
+            </div>
+            <div class="row mt-5 text-center">
+                <div class="col-6">
+                    <div>Disiapkan oleh,</div>
+                    <div style="height: 60px;"/>
+                    <div class="fw-bold" t-field="o.user_id"/>
+                </div>
+                <div class="col-6">
+                    <div>Disetujui oleh,</div>
+                    <div style="height: 60px;"/>
+                    <div>________________</div>
+                </div>
+            </div>
+            <div class="text-end mt-3 text-muted">
+                Print by <span t-esc="env.user.name"/> /
+                <span t-esc="datetime.datetime.now().strftime('%d-%b-%Y %H:%M:%S')"/>
+            </div>
+        </xpath>
+    </template>
+</odoo>

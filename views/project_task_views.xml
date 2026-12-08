@@ -13,7 +13,9 @@
             <xpath expr="//field[@name='partner_id']" position="after">
                 <field name="bpsp_block"/>
                 <field name="bpsp_unit"/>
-                <field name="bpsp_unit_type"/>
+                <field name="unit_type_id" options="{'no_create_edit': False}"/>
+                <field name="bpsp_subcontractor_id" options="{'no_create_edit': False}"/>
+                <field name="bpsp_unit_type" invisible="1"/>
                 <field name="spk_progress" widget="progressbar"/>
             </xpath>
         </field>
@@ -24,8 +26,141 @@
         <field name="model">project.project</field>
         <field name="inherit_id" ref="project.edit_project"/>
         <field name="arch" type="xml">
-            <xpath expr="//field[@name='label_tasks']" position="after">
+            <xpath expr="//group//field[@name='label_tasks']" position="after">
                 <field name="bpsp_code" placeholder="GI"/>
+                <field name="bpsp_material_tolerance_percent"/>
+                <field name="site_location_id"/>
+                <field name="is_started" readonly="1"/>
+                <field name="actual_start_date" readonly="1" invisible="not is_started"/>
+            </xpath>
+            <xpath expr="//div[@name='button_box']" position="inside">
+                <button name="action_view_spk_addenda" type="object" class="oe_stat_button" icon="fa-pencil-square-o" invisible="spk_addendum_count == 0">
+                    <field name="spk_addendum_count" widget="statinfo" string="Addenda"/>
+                </button>
+                <button name="action_open_project_addendum_wizard" type="object" class="oe_stat_button" icon="fa-plus-square-o" string="Project Addendum" invisible="not is_started"/>
+            </xpath>
+            <xpath expr="//notebook" position="inside">
+                <page name="approved_rab" string="Approved RAB">
+                    <field name="rab_line_ids">
+                        <list editable="bottom">
+                            <field name="sequence" widget="handle"/>
+                            <field name="product_id" options="{'no_create': True}"/>
+                            <field name="uom_id"/>
+                            <field name="approved_qty"/>
+                            <field name="purchased_qty" readonly="1"/>
+                            <field name="remaining_qty" readonly="1" decoration-danger="remaining_qty &lt;= 0" decoration-success="remaining_qty &gt; 0"/>
+                            <field name="estimated_price"/>
+                            <field name="subtotal" sum="Total RAB"/>
+                            <field name="notes"/>
+                        </list>
+                    </field>
+                </page>
+                <page name="spk_addenda" string="Addenda History">
+                    <field name="spk_addendum_ids" readonly="1">
+                        <list>
+                            <field name="date"/>
+                            <field name="name"/>
+                            <field name="addendum_scope" widget="badge" decoration-info="addendum_scope == 'project'" decoration-primary="addendum_scope == 'spk'"/>
+                            <field name="spk_id"/>
+                            <field name="partner_id"/>
+                            <field name="block"/>
+                            <field name="unit"/>
+                            <field name="discipline_id"/>
+                            <field name="subject"/>
+                            <field name="amount_change"/>
+                            <field name="days_change"/>
+                            <field name="user_id"/>
+                            <button name="action_print_addendum" type="object" string="Print PDF" icon="fa-print" class="btn-link"/>
+                            <field name="currency_id" column_invisible="1"/>
+                        </list>
+                    </field>
+                </page>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="view_task_search_bpsp" model="ir.ui.view">
+        <field name="name">project.task.search.bpsp</field>
+        <field name="model">project.task</field>
+        <field name="inherit_id" ref="project.view_task_search_form_project_base"/>
+        <field name="arch" type="xml">
+            <xpath expr="//filter[@name='stage']" position="after">
+                <filter string="Block" name="groupby_bpsp_block" context="{'group_by': 'bpsp_block'}"/>
+                <filter string="Unit Type" name="groupby_unit_type" context="{'group_by': 'unit_type_id'}"/>
+                <filter string="Subcontractor" name="groupby_subcontractor" context="{'group_by': 'bpsp_subcontractor_id'}"/>
+            </xpath>
+        </field>
+    </record>
+
+    <!-- Quick Create form on Kanban columns -->
+    <record id="quick_create_task_form_bpsp" model="ir.ui.view">
+        <field name="name">project.task.form.quick_create.bpsp</field>
+        <field name="model">project.task</field>
+        <field name="inherit_id" ref="project.quick_create_task_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='display_name']" position="attributes">
+                <attribute name="placeholder">e.g. Unit 05 or A-01</attribute>
+            </xpath>
+            <xpath expr="//field[@name='project_id']" position="after">
+                <field name="bpsp_block" placeholder="Block (auto e.g. A)"/>
+                <field name="bpsp_unit" placeholder="Unit Number (e.g. 05)"/>
+                <field name="unit_type_id" placeholder="Select Unit Type..." options="{'no_create_edit': False}"/>
+                <field name="bpsp_subcontractor_id" placeholder="Select Subcontractor..." options="{'no_create_edit': False}"/>
+                <field name="date_deadline"/>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="quick_create_task_form_inherit_view_default_project_bpsp" model="ir.ui.view">
+        <field name="name">project.task.form.quick.create.default.project.bpsp</field>
+        <field name="model">project.task</field>
+        <field name="inherit_id" ref="project.quick_create_task_form_inherit_view_default_project"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='display_name']" position="attributes">
+                <attribute name="placeholder">e.g. Unit 05 or A-01</attribute>
+            </xpath>
+            <xpath expr="//field[@name='project_id']" position="after">
+                <field name="bpsp_block" placeholder="Block (auto e.g. A)"/>
+                <field name="bpsp_unit" placeholder="Unit Number (e.g. 05)"/>
+                <field name="unit_type_id" placeholder="Select Unit Type..." options="{'no_create_edit': False}"/>
+                <field name="bpsp_subcontractor_id" placeholder="Select Subcontractor..." options="{'no_create_edit': False}"/>
+                <field name="date_deadline"/>
+            </xpath>
+        </field>
+    </record>
+
+    <!-- Kanban Card View: Display Block, Unit Number, Unit Type & SPK Progress -->
+    <record id="view_task_kanban_bpsp" model="ir.ui.view">
+        <field name="name">project.task.kanban.bpsp</field>
+        <field name="model">project.task</field>
+        <field name="inherit_id" ref="project.view_task_kanban"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='name']" position="after">
+                <div class="d-flex flex-wrap gap-1 my-1">
+                    <span t-if="record.bpsp_block.raw_value or record.bpsp_unit.raw_value" class="badge text-bg-light border text-dark">
+                        <i class="fa fa-home me-1 text-muted" title="Housing Unit"/>
+                        <t t-if="record.bpsp_block.raw_value">Blk <field name="bpsp_block"/></t>
+                        <t t-if="record.bpsp_unit.raw_value"> - Unit <field name="bpsp_unit"/></t>
+                    </span>
+                    <span t-if="record.unit_type_id.raw_value" class="badge text-bg-info text-white">
+                        <field name="unit_type_id"/>
+                    </span>
+                    <span t-if="record.bpsp_subcontractor_id.raw_value" class="badge text-bg-warning text-dark">
+                        <i class="fa fa-user me-1 text-muted" title="Subcontractor"/>
+                        <field name="bpsp_subcontractor_id"/>
+                    </span>
+                    <span t-if="record.spk_count.raw_value" class="badge text-bg-secondary">
+                        <field name="spk_count"/> SPK (<field name="spk_progress" widget="integer"/>%)
+                    </span>
+                </div>
+            </xpath>
+            <xpath expr="//kanban" position="inside">
+                <field name="bpsp_block"/>
+                <field name="bpsp_unit"/>
+                <field name="unit_type_id"/>
+                <field name="bpsp_subcontractor_id"/>
+                <field name="spk_count"/>
+                <field name="spk_progress"/>
             </xpath>
         </field>
     </record>

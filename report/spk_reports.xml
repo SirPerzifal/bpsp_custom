@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="paperformat_spk" model="report.paperformat">
+        <field name="name">BPSP SPK &amp; Addendum (A4)</field>
+        <field name="default" eval="False"/>
+        <field name="format">A4</field>
+        <field name="orientation">Portrait</field>
+        <field name="margin_top">10</field>
+        <field name="margin_bottom">10</field>
+        <field name="margin_left">12</field>
+        <field name="margin_right">12</field>
+        <field name="header_line" eval="False"/>
+        <field name="header_spacing">0</field>
+        <field name="dpi">96</field>
+    </record>
+
+    <record id="action_report_spk_agreement" model="ir.actions.report">
+        <field name="name">SPK Agreement</field>
+        <field name="model">construction.spk</field>
+        <field name="report_type">qweb-pdf</field>
+        <field name="report_name">bpsp_custom.report_spk_agreement</field>
+        <field name="report_file">bpsp_custom.report_spk_agreement</field>
+        <field name="print_report_name">'SPK - %s' % (object.name)</field>
+        <field name="binding_model_id" ref="model_construction_spk"/>
+        <field name="binding_type">report</field>
+        <field name="paperformat_id" ref="paperformat_spk"/>
+    </record>
+
+    <record id="action_report_spk_rab" model="ir.actions.report">
+        <field name="name">SPK RAB Attachment</field>
+        <field name="model">construction.spk</field>
+        <field name="report_type">qweb-pdf</field>
+        <field name="report_name">bpsp_custom.report_spk_rab</field>
+        <field name="report_file">bpsp_custom.report_spk_rab</field>
+        <field name="print_report_name">'SPK RAB - %s' % (object.name)</field>
+        <field name="binding_model_id" ref="model_construction_spk"/>
+        <field name="binding_type">report</field>
+        <field name="paperformat_id" ref="paperformat_spk"/>
+    </record>
+
+    <record id="action_report_spk_addendum" model="ir.actions.report">
+        <field name="name">SPK Addendum</field>
+        <field name="model">construction.spk.addendum</field>
+        <field name="report_type">qweb-pdf</field>
+        <field name="report_name">bpsp_custom.report_spk_addendum</field>
+        <field name="report_file">bpsp_custom.report_spk_addendum</field>
+        <field name="print_report_name">'%s - %s' % (object.spk_id.name, object.name)</field>
+        <field name="binding_model_id" ref="model_construction_spk_addendum"/>
+        <field name="binding_type">report</field>
+        <field name="paperformat_id" ref="paperformat_spk"/>
+    </record>
+
+    <record id="action_report_material_requisition" model="ir.actions.report">
+        <field name="name">Material Requisition (SPM)</field>
+        <field name="model">construction.spk</field>
+        <field name="report_type">qweb-pdf</field>
+        <field name="report_name">bpsp_custom.report_material_requisition</field>
+        <field name="report_file">bpsp_custom.report_material_requisition</field>
+        <field name="print_report_name">'Material Requisition - %s' % (object.name)</field>
+        <field name="binding_model_id" ref="model_construction_spk"/>
+        <field name="binding_type">report</field>
+        <field name="paperformat_id" ref="paperformat_spk"/>
+    </record>
+</odoo>

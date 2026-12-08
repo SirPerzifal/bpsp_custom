@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data noupdate="1">
+        <record id="unit_type_36" model="project.unit.type">
+            <field name="name">Type 36/72</field>
+            <field name="code">T36</field>
+            <field name="surface_building">36.0</field>
+            <field name="surface_ground">72.0</field>
+            <field name="description">Standard 2-bedroom single storey housing unit</field>
+        </record>
+        <record id="unit_type_45" model="project.unit.type">
+            <field name="name">Type 45/90</field>
+            <field name="code">T45</field>
+            <field name="surface_building">45.0</field>
+            <field name="surface_ground">90.0</field>
+            <field name="description">Medium 2-bedroom single storey housing unit</field>
+        </record>
+        <record id="unit_type_60" model="project.unit.type">
+            <field name="name">Type 60/120</field>
+            <field name="code">T60</field>
+            <field name="surface_building">60.0</field>
+            <field name="surface_ground">120.0</field>
+            <field name="description">Large 3-bedroom single storey housing unit</field>
+        </record>
+        <record id="unit_type_a" model="project.unit.type">
+            <field name="name">Type A</field>
+            <field name="code">A</field>
+            <field name="surface_building">36.0</field>
+            <field name="surface_ground">72.0</field>
+            <field name="description">Type A Housing Unit</field>
+        </record>
+        <record id="unit_type_b" model="project.unit.type">
+            <field name="name">Type B</field>
+            <field name="code">B</field>
+            <field name="surface_building">45.0</field>
+            <field name="surface_ground">90.0</field>
+            <field name="description">Type B Housing Unit</field>
+        </record>
+        <record id="unit_type_c" model="project.unit.type">
+            <field name="name">Type C</field>
+            <field name="code">C</field>
+            <field name="surface_building">54.0</field>
+            <field name="surface_ground">105.0</field>
+            <field name="description">Type C Housing Unit</field>
+        </record>
+    </data>
+</odoo>

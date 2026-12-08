@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="res_config_settings_view_form_bpsp" model="ir.ui.view">
+        <field name="name">res.config.settings.view.form.inherit.bpsp</field>
+        <field name="model">res.config.settings</field>
+        <field name="inherit_id" ref="purchase.res_config_settings_view_form_purchase"/>
+        <field name="arch" type="xml">
+            <xpath expr="//app[@name='purchase']" position="inside">
+                <block title="BPSP Construction" name="bpsp_purchase_settings">
+                    <setting id="bpsp_require_rfq_for_po"
+                             string="PO from approved RFQ only"
+                             help="RFQ Manager approves RFQ → PO is created → Admin Project approves → Confirm. Assign users to groups RFQ Manager and Admin Project under Settings → Users.">
+                        <field name="bpsp_require_rfq_for_po"/>
+                    </setting>
+                    <setting id="bpsp_po_name_pattern"
+                             string="PO number pattern"
+                             company_dependent="1"
+                             help="Placeholders: {project}, {year}, {seq}. Applied when the custom PO naming step is enabled.">
+                        <field name="bpsp_po_name_pattern"/>
+                    </setting>
+                    <setting id="bpsp_spk_name_pattern"
+                             string="Unit SPK number pattern"
+                             company_dependent="1"
+                             help="Placeholders: {project}, {year}, {month}, {block}, {unit}, {seq:03d}. Applied when confirming a Unit SPK.">
+                        <field name="bpsp_spk_name_pattern"/>
+                    </setting>
+                    <setting id="bpsp_spk_general_name_pattern"
+                             string="General SPK (Pool) number pattern"
+                             company_dependent="1"
+                             help="Placeholders: {project}, {year}, {month}, {block}, {seq:03d}. Applied when confirming a General SPK pool.">
+                        <field name="bpsp_spk_general_name_pattern"/>
+                    </setting>
+                    <setting id="bpsp_hide_qty_trailing_zeros"
+                             string="Hide .00 on quantities"
+                             company_dependent="1"
+                             help="Quantities without trailing zeros; prices still show decimals.">
+                        <field name="bpsp_hide_qty_trailing_zeros"/>
+                    </setting>
+                    <setting id="bpsp_material_tolerance_percent"
+                             string="Material tolerance (%)"
+                             company_dependent="1"
+                             help="Allowed leftover variance for site material (voice-note).">
+                        <field name="bpsp_material_tolerance_percent"/>
+                    </setting>
+                    <setting id="bpsp_stock_require_outbound_approval"
+                             string="Require approval for outbound site transfer"
+                             company_dependent="1"
+                             help="Ad-hoc warehouse transfers to construction site locations without a confirmed SPK requisition require Stock Transfer Approver approval.">
+                        <field name="bpsp_stock_require_outbound_approval"/>
+                    </setting>
+                    <setting id="bpsp_stock_require_intersite_approval"
+                             string="Require approval for inter-site moves"
+                             company_dependent="1"
+                             help="Moving material between different construction site locations requires Stock Transfer Approver approval.">
+                        <field name="bpsp_stock_require_intersite_approval"/>
+                    </setting>
+                    <setting id="bpsp_stock_require_transfer_photo"
+                             string="Require photo on internal transfer validation"
+                             company_dependent="1"
+                             help="Enforce uploading photo proof before validating internal transfers or SPK material issues.">
+                        <field name="bpsp_stock_require_transfer_photo"/>
+                    </setting>
+                    <setting id="bpsp_stock_require_receipt_document"
+                             string="Require document on goods receipt"
+                             company_dependent="1"
+                             help="Enforce uploading delivery note / Surat Jalan vendor before validating goods receipts.">
+                        <field name="bpsp_stock_require_receipt_document"/>
+                    </setting>
+                </block>
+            </xpath>
+        </field>
+    </record>
+</odoo>

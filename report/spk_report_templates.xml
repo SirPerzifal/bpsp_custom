@@ -1,0 +1,550 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <template id="report_spk_agreement_document">
+        <div class="article" t-att-data-oe-model="o._name" t-att-data-oe-id="o.id">
+            <div class="page" style="font-size: 10.5px; line-height: 1.35; color: #222; font-family: Arial, Helvetica, sans-serif;">
+                <div class="row mb-2">
+                    <div class="col-8">
+                        <img t-if="o.company_id.logo" t-att-src="image_data_uri(o.company_id.logo)" style="max-height: 55px;"/>
+                        <div class="fw-bold" t-field="o.company_id.name"/>
+                        <div t-field="o.company_id.partner_id" t-options="{'widget': 'contact', 'fields': ['address', 'phone'], 'no_marker': True}"/>
+                    </div>
+                    <div class="col-4 text-end">
+                        <div class="fw-bold fs-5">Surat Perintah Kerja</div>
+                        <div>SPK No <span t-field="o.name"/></div>
+                    </div>
+                </div>
+
+                <p class="mb-1">Yang bertanda tangan dibawah ini :</p>
+                <table class="table table-borderless table-sm w-100 mb-1">
+                    <tr>
+                        <td style="width: 25%;">Nama</td>
+                        <td style="width: 5%;">:</td>
+                        <td><span t-field="o.user_id.name"/></td>
+                    </tr>
+                    <tr>
+                        <td>Jabatan</td>
+                        <td>:</td>
+                        <td><span t-field="o.user_job_title"/></td>
+                    </tr>
+                    <tr>
+                        <td>Alamat</td>
+                        <td>:</td>
+                        <td><span t-field="o.company_id.partner_id" t-options="{'widget': 'contact', 'fields': ['address'], 'no_marker': True}"/></td>
+                    </tr>
+                </table>
+                <p class="mb-1">
+                    Dalam hal ini bertindak selaku kuasa dari dan oleh karena itu, untuk dan atas nama serta sah
+                    mewakili <strong t-field="o.company_id.name"/> yang berkedudukan di Kota Batam.
+                    Selanjutnya disebut <strong>PIHAK PERTAMA</strong>.
+                </p>
+                <p class="mb-1">Maka berdasarkan persetujuan bersama, dengan ini diperintahkan kepada :</p>
+                <table class="table table-borderless table-sm w-100 mb-1">
+                    <tr>
+                        <td style="width: 25%;">Penanggung Jawab</td>
+                        <td style="width: 5%;">:</td>
+                        <td><span t-field="o.partner_contact"/> / <span t-field="o.partner_id.name"/></td>
+                    </tr>
+                    <tr>
+                        <td>Telepon</td>
+                        <td>:</td>
+                        <td><span t-field="o.partner_phone"/></td>
+                    </tr>
+                </table>
+                <p class="mb-1">Selanjutnya disebut <strong>PIHAK KEDUA</strong>.</p>
+                <p class="mb-1">
+                    PIHAK PERTAMA memberikan Surat Perintah Kerja (SPK) kepada PIHAK KEDUA dengan ketentuan dan
+                    syarat-syarat sebagai berikut :
+                </p>
+
+                <table class="table table-borderless table-sm w-100 mb-2">
+                    <tr>
+                        <td style="width: 25%;">Nama Pekerjaan</td>
+                        <td style="width: 5%;">:</td>
+                        <td><span t-field="o.job_name"/></td>
+                    </tr>
+                    <tr>
+                        <td>Volume Pekerjaan</td>
+                        <td>:</td>
+                        <td>
+                            <span t-field="o.work_volume"/>
+                            <span t-field="o.work_uom_id"/>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>Lokasi</td>
+                        <td>:</td>
+                        <td><span t-field="o.location_name"/></td>
+                    </tr>
+                    <tr>
+                        <td>Jenis Kontrak</td>
+                        <td>:</td>
+                        <td><span t-field="o.contract_type"/></td>
+                    </tr>
+                    <tr>
+                        <td>Nilai Borongan</td>
+                        <td>:</td>
+                        <td>
+                            <span t-field="o.grand_total" t-options="{'widget': 'monetary', 'display_currency': o.currency_id}"/>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>Terbilang</td>
+                        <td>:</td>
+                        <td><span t-field="o.amount_words"/></td>
+                    </tr>
+                    <tr>
+                        <td>Status Pajak</td>
+                        <td>:</td>
+                        <td><span t-field="o.tax_status"/></td>
+                    </tr>
+                    <tr>
+                        <td>Waktu Pelaksanaan</td>
+                        <td>:</td>
+                        <td>
+                            <span t-field="o.date_start"/> - <span t-field="o.date_end"/>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>Cara Pembayaran</td>
+                        <td>:</td>
+                        <td><span t-field="o.payment_term_text"/></td>
+                    </tr>
+                    <tr>
+                        <td valign="top">Ketentuan lainnya</td>
+                        <td valign="top">:</td>
+                        <td><span t-field="o.other_terms" t-options="{'widget': 'text'}"/></td>
+                    </tr>
+                </table>
+
+                <div style="page-break-inside: avoid !important; break-inside: avoid !important;">
+                    <p class="mb-1">
+                        Demikian Surat Perintah Kerja (SPK) ini dibuat dan ditandatangani oleh Kedua Belah Pihak untuk dapat
+                        dilaksanakan dengan baik dan dipergunakan sebagaimana mestinya.
+                    </p>
+                    <p class="mb-2">
+                        Batam, <span t-field="o.date_issued"/>
+                    </p>
+
+                    <table class="table table-borderless w-100 mt-2" style="page-break-inside: avoid !important; break-inside: avoid !important; margin-bottom: 0;">
+                        <tr class="text-center" style="page-break-inside: avoid !important;">
+                            <td style="width: 25%; vertical-align: top; border: none; padding: 2px;">
+                                <div>Dibuat oleh,</div>
+                                <div style="height: 45px;"/>
+                                <div class="fw-bold"><span t-field="o.user_id.name"/></div>
+                                <div><span t-field="o.user_job_title"/></div>
+                                <div>Pihak Pertama</div>
+                            </td>
+                            <td style="width: 25%; vertical-align: top; border: none; padding: 2px;">
+                                <div>Disetujui,</div>
+                                <div style="height: 45px;"/>
+                                <div class="fw-bold"><span t-field="o.director_id.name"/></div>
+                                <div>Direktur</div>
+                            </td>
+                            <td style="width: 25%; vertical-align: top; border: none; padding: 2px;">
+                                <div>Diketahui,</div>
+                                <div style="height: 45px;"/>
+                                <div class="fw-bold"><span t-field="o.finance_user_id.name"/></div>
+                                <div>Finance Manager</div>
+                            </td>
+                            <td style="width: 25%; vertical-align: top; border: none; padding: 2px;">
+                                <div>Disetujui,</div>
+                                <div style="height: 45px;"/>
+                                <div class="fw-bold"><span t-field="o.partner_contact"/></div>
+                                <div>Kontraktor</div>
+                                <div>Pihak Kedua</div>
+                            </td>
+                        </tr>
+                    </table>
+
+                    <div class="mt-2" style="font-size: 9.5px;">
+                        <div t-field="o.attachment_note"/>
+                        <div>Note: SPK, Lampiran dan RAB adalah satu kesatuan yang tidak bisa dilihat secara terpisah.</div>
+                    </div>
+                    <div class="text-end mt-1 text-muted" style="font-size: 8.5px;">
+                        Print by <span t-esc="env.user.name"/> / <span t-esc="datetime.datetime.now().strftime('%d-%b-%Y %H:%M:%S')"/>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </template>
+
+    <template id="report_spk_agreement">
+        <t t-call="web.html_container">
+            <t t-foreach="docs" t-as="o">
+                <t t-call="bpsp_custom.report_spk_agreement_document"/>
+            </t>
+        </t>
+    </template>
+
+    <template id="report_spk_rab_document">
+        <div class="article" t-att-data-oe-model="o._name" t-att-data-oe-id="o.id">
+            <div class="page" style="font-size: 10px; color: #222; font-family: Arial, Helvetica, sans-serif;">
+                <div class="row mb-2">
+                    <div class="col-8">
+                        <img t-if="o.company_id.logo" t-att-src="image_data_uri(o.company_id.logo)" style="max-height: 60px;"/>
+                        <div class="fw-bold" t-field="o.company_id.name"/>
+                        <div t-field="o.company_id.partner_id" t-options="{'widget': 'contact', 'fields': ['address', 'phone'], 'no_marker': True}"/>
+                    </div>
+                    <div class="col-4 text-end">
+                        <div class="fw-bold">Lampiran RAB</div>
+                        <div t-field="o.job_name"/>
+                        <div>SPK No <span t-field="o.name"/></div>
+                    </div>
+                </div>
+
+                <table class="table table-sm table-bordered">
+                    <thead>
+                        <tr class="text-center">
+                            <th rowspan="2">No</th>
+                            <th rowspan="2">Item Pekerjaan</th>
+                            <th rowspan="2">Keterangan</th>
+                            <th rowspan="2">Volume</th>
+                            <th rowspan="2">Sat</th>
+                            <th colspan="4">Harga Satuan</th>
+                            <th colspan="4">Jumlah Total</th>
+                        </tr>
+                        <tr class="text-center">
+                            <th>Upah</th>
+                            <th>Bahan</th>
+                            <th>Alat</th>
+                            <th>Total</th>
+                            <th>Upah</th>
+                            <th>Bahan</th>
+                            <th>Alat</th>
+                            <th>Total</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <t t-set="i" t-value="0"/>
+                        <t t-foreach="o.line_ids" t-as="line">
+                            <t t-set="i" t-value="i + 1"/>
+                            <tr>
+                                <td class="text-center"><t t-esc="i"/></td>
+                                <td><span t-field="line.name"/></td>
+                                <td><span t-field="line.notes"/></td>
+                                <td class="text-end"><span t-field="line.qty"/></td>
+                                <td class="text-center"><span t-field="line.uom_id"/></td>
+                                <td class="text-end"><span t-field="line.price_upah" t-options="{'widget': 'monetary', 'display_currency': o.currency_id}"/></td>
+                                <td class="text-end"><span t-field="line.price_bahan" t-options="{'widget': 'monetary', 'display_currency': o.currency_id}"/></td>
+                                <td class="text-end"><span t-field="line.price_alat" t-options="{'widget': 'monetary', 'display_currency': o.currency_id}"/></td>
+                                <td class="text-end"><span t-field="line.unit_price" t-options="{'widget': 'monetary', 'display_currency': o.currency_id}"/></td>
+                                <td class="text-end"><span t-field="line.subtotal_upah" t-options="{'widget': 'monetary', 'display_currency': o.currency_id}"/></td>
+                                <td class="text-end"><span t-field="line.subtotal_bahan" t-options="{'widget': 'monetary', 'display_currency': o.currency_id}"/></td>
+                                <td class="text-end"><span t-field="line.subtotal_alat" t-options="{'widget': 'monetary', 'display_currency': o.currency_id}"/></td>
+                                <td class="text-end"><span t-field="line.subtotal" t-options="{'widget': 'monetary', 'display_currency': o.currency_id}"/></td>
+                            </tr>
+                        </t>
+                        <tr class="fw-bold">
+                            <td colspan="3" class="text-end">Jumlah</td>
+                            <td class="text-end"><t t-esc="sum(o.line_ids.mapped('qty'))"/></td>
+                            <td/>
+                            <td colspan="3"/>
+                            <td/>
+                            <td class="text-end"><t t-esc="sum(o.line_ids.mapped('subtotal_upah'))" t-options="{'widget': 'monetary', 'display_currency': o.currency_id}"/></td>
+                            <td class="text-end"><t t-esc="sum(o.line_ids.mapped('subtotal_bahan'))" t-options="{'widget': 'monetary', 'display_currency': o.currency_id}"/></td>
+                            <td class="text-end"><t t-esc="sum(o.line_ids.mapped('subtotal_alat'))" t-options="{'widget': 'monetary', 'display_currency': o.currency_id}"/></td>
+                            <td class="text-end"><span t-field="o.total_work_value" t-options="{'widget': 'monetary', 'display_currency': o.currency_id}"/></td>
+                        </tr>
+                    </tbody>
+                </table>
+
+                <div style="page-break-inside: avoid !important; break-inside: avoid !important;">
+                    <div class="mt-3">Catatan :</div>
+                    <div style="height: 50px;"/>
+                    <div class="text-end pe-4">Ttd</div>
+                    <div class="text-end mt-2 text-muted" style="font-size: 8.5px;">
+                        Print by <span t-esc="env.user.name"/> / <span t-esc="datetime.datetime.now().strftime('%d-%b-%Y %H:%M:%S')"/>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </template>
+
+    <template id="report_spk_rab">
+        <t t-call="web.html_container">
+            <t t-foreach="docs" t-as="o">
+                <t t-call="bpsp_custom.report_spk_rab_document"/>
+            </t>
+        </t>
+    </template>
+
+    <template id="report_spk_addendum_document">
+        <div class="article" t-att-data-oe-model="o._name" t-att-data-oe-id="o.id">
+            <div class="page" style="font-size: 11px; color: #222; font-family: Arial, sans-serif;">
+                <div class="row mb-3" style="border-bottom: 2px solid #333; padding-bottom: 10px;">
+                    <div class="col-8">
+                        <img t-if="o.company_id.logo" t-att-src="image_data_uri(o.company_id.logo)" style="max-height: 60px;"/>
+                        <div class="fw-bold fs-6" t-field="o.company_id.name"/>
+                        <div t-field="o.company_id.partner_id" t-options="{'widget': 'contact', 'fields': ['address', 'phone'], 'no_marker': True}"/>
+                    </div>
+                    <div class="col-4 text-end">
+                        <div class="fw-bold fs-5 text-uppercase">ADDENDUM SPK</div>
+                        <div class="fw-bold text-primary"><span t-field="o.name"/></div>
+                        <div>Ref: <strong t-field="o.spk_id.name"/></div>
+                        <div>Tanggal: <span t-field="o.date" t-options="{'widget': 'date'}"/></div>
+                    </div>
+                </div>
+
+                <div class="text-center my-3">
+                    <h5 class="fw-bold text-uppercase" style="text-decoration: underline;">ADDENDUM SURAT PERINTAH KERJA</h5>
+                    <p class="text-muted">Nomor: <span t-field="o.spk_id.name"/> / <span t-field="o.name"/></p>
+                </div>
+
+                <p>
+                    Pada hari ini, tanggal <strong t-field="o.date" t-options="{'widget': 'date'}"/>, kami yang bertanda tangan di bawah ini sepakat untuk mengadakan Perubahan / Addendum atas Surat Perintah Kerja (SPK) Nomor <strong><span t-field="o.spk_id.name"/></strong> antara:
+                </p>
+
+                <table class="table table-borderless table-sm w-100 mb-2">
+                    <tr>
+                        <td style="width: 25%;"><strong>PIHAK PERTAMA</strong></td>
+                        <td style="width: 3%;">:</td>
+                        <td><span t-field="o.company_id.name"/> (diwakili oleh <span t-field="o.spk_id.user_id.name"/> - <span t-field="o.spk_id.user_job_title"/>)</td>
+                    </tr>
+                    <tr>
+                        <td><strong>PIHAK KEDUA</strong></td>
+                        <td>:</td>
+                        <td><span t-field="o.partner_id.name"/> (Kontak: <span t-field="o.spk_id.partner_contact"/> / <span t-field="o.spk_id.partner_phone"/>)</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Proyek / Lokasi</strong></td>
+                        <td>:</td>
+                        <td><span t-field="o.project_id.name"/> (Blok: <span t-field="o.block"/>, Unit: <span t-field="o.unit"/>)</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Disiplin Kerja</strong></td>
+                        <td>:</td>
+                        <td><span t-field="o.discipline_id.name"/></td>
+                    </tr>
+                </table>
+
+                <div class="fw-bold mt-3 mb-1">PASAL 1 : MAKSUD DAN PERUBAHAN PEKERJAAN</div>
+                <div class="border p-2 mb-3 bg-light">
+                    <strong>Perihal: </strong><span t-field="o.subject"/><br/>
+                    <div class="mt-2" style="white-space: pre-wrap;"><span t-field="o.description"/></div>
+                </div>
+
+                <div class="fw-bold mt-3 mb-1">PASAL 2 : PENYESUAIAN BIAYA &amp; WAKTU PELAKSANAAN</div>
+                <table class="table table-bordered table-sm w-100 mb-3">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Uraian Penyesuaian</th>
+                            <th class="text-end">Sebelum Addendum</th>
+                            <th class="text-end">Penyesuaian (Addendum)</th>
+                            <th class="text-end">Setelah Addendum</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td><strong>Nilai Kontrak SPK</strong></td>
+                            <td class="text-end"><span t-field="o.previous_amount"/></td>
+                            <td class="text-end">
+                                <span t-if="o.amount_change &gt; 0">+</span>
+                                <span t-field="o.amount_change"/>
+                            </td>
+                            <td class="text-end fw-bold"><span t-field="o.new_amount"/></td>
+                        </tr>
+                        <tr>
+                            <td><strong>Waktu Penyelesaian</strong></td>
+                            <td class="text-end">
+                                <t t-if="o.days_change != 0 and o.new_date_end">
+                                    <span t-esc="(o.new_date_end - datetime.timedelta(days=o.days_change)).strftime('%d/%m/%Y')"/>
+                                </t>
+                                <t t-else="">
+                                    <span t-field="o.new_date_end" t-options="{'widget': 'date'}"/>
+                                </t>
+                            </td>
+                            <td class="text-end">
+                                <span t-if="o.days_change &gt; 0">+</span><span t-field="o.days_change"/> Hari
+                            </td>
+                            <td class="text-end fw-bold"><span t-field="o.new_date_end" t-options="{'widget': 'date'}"/></td>
+                        </tr>
+                    </tbody>
+                </table>
+
+                <div class="fw-bold mt-3 mb-1">PASAL 3 : KETENTUAN PENUTUP</div>
+                <p>
+                    Segala ketentuan dan syarat-syarat yang tercantum dalam Surat Perintah Kerja (SPK) Nomor <strong><span t-field="o.spk_id.name"/></strong> yang tidak diubah dalam Addendum ini dinyatakan tetap berlaku sah dan mengikat kedua belah pihak.
+                </p>
+
+                <div style="page-break-inside: avoid !important; break-inside: avoid !important;">
+                    <table class="table table-borderless w-100 mt-3" style="page-break-inside: avoid !important; break-inside: avoid !important;">
+                        <tr class="text-center" style="page-break-inside: avoid !important;">
+                            <td style="width: 50%; vertical-align: top; border: none; padding: 4px;">
+                                <div>PIHAK PERTAMA</div>
+                                <div class="fw-bold" t-field="o.company_id.name"/>
+                                <div style="height: 50px;"/>
+                                <div>( <u><span t-field="o.spk_id.user_id.name"/></u> )</div>
+                                <div class="text-muted"><span t-field="o.spk_id.user_job_title"/></div>
+                            </td>
+                            <td style="width: 50%; vertical-align: top; border: none; padding: 4px;">
+                                <div>PIHAK KEDUA</div>
+                                <div class="fw-bold" t-field="o.partner_id.name"/>
+                                <div style="height: 50px;"/>
+                                <div>( <u><span t-field="o.spk_id.partner_contact"/></u> )</div>
+                                <div class="text-muted">Subkontraktor</div>
+                            </td>
+                        </tr>
+                    </table>
+
+                    <div class="text-end mt-2 text-muted" style="font-size: 9px;">
+                        Printed by <span t-esc="env.user.name"/> / <span t-esc="datetime.datetime.now().strftime('%d-%b-%Y %H:%M:%S')"/>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </template>
+
+    <template id="report_spk_addendum">
+        <t t-call="web.html_container">
+            <t t-foreach="docs" t-as="o">
+                <t t-call="bpsp_custom.report_spk_addendum_document"/>
+            </t>
+        </t>
+    </template>
+
+    <template id="report_material_requisition_document">
+        <div class="article" t-att-data-oe-model="o._name" t-att-data-oe-id="o.id">
+            <div class="page" style="font-size: 11px; font-family: Arial, Helvetica, sans-serif !important; color: #111;">
+                <div class="row align-items-center mb-3">
+                    <div class="col-6">
+                        <img t-if="o.company_id.logo" t-att-src="image_data_uri(o.company_id.logo)" style="max-height: 50px;" alt="Logo"/>
+                        <div class="fw-bold mt-1" t-field="o.company_id.name"/>
+                        <div class="text-muted" style="font-size: 10px;">
+                            <span t-field="o.company_id.partner_id.street"/>, <span t-field="o.company_id.partner_id.city"/><br/>
+                            Telp: <span t-field="o.company_id.partner_id.phone"/>
+                        </div>
+                    </div>
+                    <div class="col-6 text-end">
+                        <h4 class="fw-bold mb-0" style="color: #1b3a4b; letter-spacing: 0.5px;">SURAT PERMINTAAN MATERIAL</h4>
+                        <div class="text-muted" style="font-size: 10px;">MATERIAL REQUISITION SLIP</div>
+                        <div class="fw-bold mt-1" style="font-size: 13px;" t-field="o.name"/>
+                    </div>
+                </div>
+
+                <div class="row mb-3" style="background: #f8f9fa; padding: 8px; border-radius: 4px; border: 1px solid #e9ecef;">
+                    <div class="col-6">
+                        <table class="table table-sm table-borderless mb-0">
+                            <tr>
+                                <td style="width: 35%;" class="text-muted">Proyek</td>
+                                <td style="width: 5%;">:</td>
+                                <td class="fw-bold"><span t-field="o.project_id.name"/></td>
+                            </tr>
+                            <tr>
+                                <td class="text-muted">Blok / Unit</td>
+                                <td>:</td>
+                                <td class="fw-bold">
+                                    <t t-if="o.spk_type == 'general'">Blok <span t-field="o.block"/> (Pool)</t>
+                                    <t t-else="">Blok <span t-field="o.block"/> No. <span t-field="o.unit"/></t>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td class="text-muted">Lokasi Tujuan</td>
+                                <td>:</td>
+                                <td><span t-field="o.site_location_id.name"/></td>
+                            </tr>
+                        </table>
+                    </div>
+                    <div class="col-6">
+                        <table class="table table-sm table-borderless mb-0">
+                            <tr>
+                                <td style="width: 35%;" class="text-muted">Pekerjaan</td>
+                                <td style="width: 5%;">:</td>
+                                <td class="fw-bold"><span t-field="o.discipline_id.name"/></td>
+                            </tr>
+                            <tr>
+                                <td class="text-muted">Subkontraktor</td>
+                                <td>:</td>
+                                <td><span t-field="o.partner_id.name"/> (<span t-field="o.partner_contact"/>)</td>
+                            </tr>
+                            <tr>
+                                <td class="text-muted">Tanggal Cetak</td>
+                                <td>:</td>
+                                <td><span t-esc="datetime.datetime.now().strftime('%d/%m/%Y')"/></td>
+                            </tr>
+                        </table>
+                    </div>
+                </div>
+
+                <table class="table table-sm table-bordered" style="border-color: #dee2e6;">
+                    <thead style="background: #2b3e50; color: #fff;">
+                        <tr class="text-center align-middle">
+                            <th style="width: 5%;">No</th>
+                            <th style="width: 40%;">Deskripsi Material / Produk</th>
+                            <th style="width: 10%;">Satuan</th>
+                            <th style="width: 15%;">Qty Rencana</th>
+                            <th style="width: 15%;">Qty Dikirim</th>
+                            <th style="width: 15%;">Sisa di Site</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <t t-set="idx" t-value="0"/>
+                        <t t-foreach="o.material_ids" t-as="mat">
+                            <t t-set="idx" t-value="idx + 1"/>
+                            <tr>
+                                <td class="text-center"><t t-esc="idx"/></td>
+                                <td>
+                                    <span t-field="mat.product_id.display_name"/>
+                                    <t t-if="mat.uom_conversion_display">
+                                        <div class="text-muted" style="font-size: 8.5px;"><span t-field="mat.uom_conversion_display"/></div>
+                                    </t>
+                                </td>
+                                <td class="text-center"><span t-field="mat.uom_id.name"/></td>
+                                <td class="text-end"><span t-field="mat.planned_qty"/></td>
+                                <td class="text-end fw-bold"><span t-field="mat.delivered_qty"/></td>
+                                <td class="text-end">
+                                    <span t-field="mat.leftover_qty"/>
+                                    <t t-if="mat.leftover_disposition == 'returned'"> <small class="text-success">(Retur)</small></t>
+                                    <t t-if="mat.leftover_disposition == 'kept_on_site'"> <small class="text-primary">(Site)</small></t>
+                                </td>
+                            </tr>
+                        </t>
+                    </tbody>
+                </table>
+
+                <div style="page-break-inside: avoid !important; break-inside: avoid !important; margin-top: 25px;">
+                    <table class="table table-borderless w-100 text-center" style="page-break-inside: avoid !important; break-inside: avoid !important;">
+                        <tr style="page-break-inside: avoid !important;">
+                            <td style="width: 25%; vertical-align: top; border: none; padding: 2px;">
+                                <div class="text-muted" style="font-size: 10px;">Pemohon (Site)</div>
+                                <div style="height: 45px;"/>
+                                <div>( _________________ )</div>
+                                <div class="text-muted" style="font-size: 9px;">Mandor / Supervisor</div>
+                            </td>
+                            <td style="width: 25%; vertical-align: top; border: none; padding: 2px;">
+                                <div class="text-muted" style="font-size: 10px;">Disetujui</div>
+                                <div style="height: 45px;"/>
+                                <div>( <u><span t-field="o.user_id.name"/></u> )</div>
+                                <div class="text-muted" style="font-size: 9px;"><span t-field="o.user_job_title"/></div>
+                            </td>
+                            <td style="width: 25%; vertical-align: top; border: none; padding: 2px;">
+                                <div class="text-muted" style="font-size: 10px;">Diserahkan Oleh</div>
+                                <div style="height: 45px;"/>
+                                <div>( _________________ )</div>
+                                <div class="text-muted" style="font-size: 9px;">Gudang Utama</div>
+                            </td>
+                            <td style="width: 25%; vertical-align: top; border: none; padding: 2px;">
+                                <div class="text-muted" style="font-size: 10px;">Diterima Oleh</div>
+                                <div style="height: 45px;"/>
+                                <div>( _________________ )</div>
+                                <div class="text-muted" style="font-size: 9px;">Penerima di Site</div>
+                            </td>
+                        </tr>
+                    </table>
+
+                    <div class="text-end mt-2 text-muted" style="font-size: 9px;">
+                        Printed by <span t-esc="env.user.name"/> / <span t-esc="datetime.datetime.now().strftime('%d-%b-%Y %H:%M:%S')"/>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </template>
+
+    <template id="report_material_requisition">
+        <t t-call="web.html_container">
+            <t t-foreach="docs" t-as="o">
+                <t t-call="bpsp_custom.report_material_requisition_document"/>
+            </t>
+        </t>
+    </template>
+</odoo>

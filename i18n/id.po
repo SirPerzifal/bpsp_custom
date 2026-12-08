@@ -1,0 +1,98 @@
+# Translation of Odoo Server.
+# This file contains the translation of the following modules:
+# 	* bpsp_custom
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Odoo Server 19.0\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-11-02 16:00+0000\n"
+"PO-Revision-Date: 2026-11-02 16:00+0000\n"
+"Language-Team: Indonesian\n"
+"Language: id\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+#. module: bpsp_custom
+#: model:ir.module.module,shortdesc:bpsp_custom.module_meta_information
+msgid "BPSP Customization"
+msgstr "Kustomisasi BPSP"
+
+#. module: bpsp_custom
+#: model:ir.ui.menu,name:bpsp_custom.menu_bpsp_root
+msgid "Konstruksi"
+msgstr "Konstruksi"
+
+#. module: bpsp_custom
+#: model:ir.actions.act_window,name:bpsp_custom.action_construction_spk
+#: model:ir.ui.menu,name:bpsp_custom.menu_bpsp_spk
+msgid "SPK"
+msgstr "SPK"
+
+#. module: bpsp_custom
+#: model:ir.actions.report,name:bpsp_custom.action_report_spk_agreement
+msgid "SPK Agreement"
+msgstr "Perjanjian SPK"
+
+#. module: bpsp_custom
+#: model:ir.actions.report,name:bpsp_custom.action_report_spk_rab
+msgid "SPK Lampiran RAB"
+msgstr "Lampiran RAB SPK"
+
+#. module: bpsp_custom
+#: model:ir.actions.act_window,name:bpsp_custom.action_bpsp_budget_vs_actual
+#: model:ir.ui.menu,name:bpsp_custom.menu_bpsp_budget
+msgid "Budget vs Actual"
+msgstr "Anggaran vs Aktual"
+
+#. module: bpsp_custom
+#: model:ir.model,name:bpsp_custom.model_construction_spk
+msgid "Surat Perintah Kerja"
+msgstr "Surat Perintah Kerja"
+
+#. module: bpsp_custom
+#: model:ir.model.fields,field_description:bpsp_custom.field_construction_spk__name
+msgid "Nomor SPK"
+msgstr "Nomor SPK"
+
+#. module: bpsp_custom
+#: model:ir.model.fields,field_description:bpsp_custom.field_construction_spk__job_name
+msgid "Nama Pekerjaan"
+msgstr "Nama Pekerjaan"
+
+#. module: bpsp_custom
+#: model:ir.model.fields,field_description:bpsp_custom.field_construction_spk__partner_id
+msgid "Sub-Kontraktor"
+msgstr "Sub-Kontraktor"
+
+#. module: bpsp_custom
+#: model_terms:ir.ui.view,arch_db:bpsp_custom.view_construction_spk_form
+msgid "Transfer Material ke Site"
+msgstr "Transfer Material ke Site"
+
+#. module: bpsp_custom
+#: model_terms:ir.ui.view,arch_db:bpsp_custom.view_construction_spk_form
+msgid "Muat dari BoM"
+msgstr "Muat dari BoM"
+
+#. module: bpsp_custom
+#: model_terms:ir.ui.view,arch_db:bpsp_custom.view_construction_spk_form
+msgid "Konfirmasi"
+msgstr "Konfirmasi"
+
+#. module: bpsp_custom
+#: model_terms:ir.ui.view,arch_db:bpsp_custom.view_construction_spk_form
+msgid "Ketentuan Kontrak"
+msgstr "Ketentuan Kontrak"
+
+#. module: bpsp_custom
+#: model_terms:ir.ui.view,arch_db:bpsp_custom.view_construction_spk_form
+msgid "Lingkup Pekerjaan"
+msgstr "Lingkup Pekerjaan"
+
+#. module: bpsp_custom
+#: model_terms:ir.ui.view,arch_db:bpsp_custom.view_construction_spk_form
+msgid "Kebutuhan Material"
+msgstr "Kebutuhan Material"

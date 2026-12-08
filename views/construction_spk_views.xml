@@ -19,10 +19,14 @@
         <field name="arch" type="xml">
             <list decoration-danger="is_late" decoration-muted="state == 'closed'">
                 <field name="name"/>
+                <field name="spk_type" widget="badge" decoration-info="spk_type == 'general'" optional="hide"/>
                 <field name="project_id"/>
-                <field name="block" optional="show"/>
-                <field name="unit" optional="show"/>
-                <field name="discipline_id"/>
+                <field name="parent_spk_id" optional="hide"/>
+                <field name="stage_id" string="Block" optional="show"/>
+                <field name="total_units_count" string="Units" optional="show"/>
+                <field name="block" optional="hide"/>
+                <field name="unit" optional="hide"/>
+                <field name="discipline_ids" widget="many2many_tags" string="Work Disciplines"/>
                 <field name="partner_id"/>
                 <field name="date_start"/>
                 <field name="date_end"/>
@@ -54,10 +58,10 @@
                 <templates>
                     <t t-name="card">
                         <field name="name" class="fw-bold"/>
-                        <field name="discipline_id"/>
+                        <field name="discipline_ids" widget="many2many_tags"/>
                         <field name="partner_id"/>
                         <field name="progress" widget="progressbar"/>
-                        <span t-if="record.is_late.raw_value" class="text-danger">Lewat jatuh tempo</span>
+                        <span t-if="record.is_late.raw_value" class="text-danger">Overdue</span>
                     </t>
                 </templates>
             </kanban>
@@ -70,99 +74,281 @@
         <field name="arch" type="xml">
             <form>
                 <header>
-                    <button name="action_confirm" type="object" string="Konfirmasi" class="btn-primary" invisible="state != 'draft'" groups="bpsp_custom.group_spk_manager"/>
-                    <button name="action_progress" type="object" string="Mulai" class="btn-primary" invisible="state != 'confirmed'"/>
-                    <button name="action_done" type="object" string="Selesai" class="btn-primary" invisible="state != 'progress'"/>
-                    <button name="action_close" type="object" string="Tutup" invisible="state != 'done'" groups="bpsp_custom.group_spk_manager"/>
-                    <button name="action_draft" type="object" string="Kembali ke Draft" invisible="state != 'confirmed'" groups="bpsp_custom.group_spk_manager"/>
-                    <button name="action_open_bom_wizard" type="object" string="Muat dari BoM" invisible="state in ('done', 'closed')"/>
+                    <button name="action_confirm" type="object" string="Confirm" class="btn-primary" invisible="state != 'draft'" groups="bpsp_custom.group_spk_manager"/>
+                    <button name="action_open_breakdown_wizard" type="object" string="Break down to Units" class="btn-primary" invisible="spk_type != 'general' or state == 'closed' or total_units_count &gt; 0"/>
+                    <button name="action_progress" type="object" string="Start" class="btn-primary" invisible="state != 'confirmed'"/>
+                    <button name="action_done" type="object" string="Done" class="btn-primary" invisible="state != 'progress'"/>
+                    <button name="action_close" type="object" string="Close" invisible="state != 'done'" groups="bpsp_custom.group_spk_manager"/>
+                    <button name="action_draft" type="object" string="Reset to Draft" invisible="state != 'confirmed'" groups="bpsp_custom.group_spk_manager"/>
+                    <button name="action_open_bom_wizard" type="object" string="Load from BoM" invisible="state in ('done', 'closed')"/>
+                    <button name="action_issue_materials" type="object" string="Transfer Materials to Site" class="btn-secondary" invisible="state in ('draft', 'closed')"/>
+                    <button name="action_open_leftover_wizard" type="object" string="Handle Leftover / Return" class="btn-secondary" invisible="state in ('draft', 'closed') or leftover_count == 0"/>
+                    <button name="action_print_spk" type="object" string="Print SPK" class="btn-secondary" icon="fa-print" invisible="state == 'draft'"/>
+                    <button name="action_print_rab" type="object" string="Print RAB" class="btn-secondary" icon="fa-file-text-o" invisible="state == 'draft'"/>
+                    <button name="action_print_material_requisition" type="object" string="Print Requisition" class="btn-secondary" invisible="state in ('draft', 'closed')"/>
+                    <button name="action_open_addendum_wizard" type="object" string="Create Addendum" class="btn-secondary" invisible="state in ('draft', 'closed')" groups="bpsp_custom.group_spk_creator"/>
                     <field name="state" widget="statusbar" statusbar_visible="draft,confirmed,progress,done,closed"/>
                 </header>
                 <sheet>
+                    <div class="oe_button_box" name="button_box">
+                        <button name="action_view_child_spks" type="object" class="oe_stat_button" icon="fa-th-large" invisible="spk_type != 'general' or child_spk_count == 0">
+                            <field name="child_spk_count" widget="statinfo" string="Unit SPKs"/>
+                        </button>
+                        <button name="action_view_pickings" type="object" class="oe_stat_button" icon="fa-truck" invisible="picking_count == 0">
+                            <field name="picking_count" widget="statinfo" string="Transfers"/>
+                        </button>
+                        <button name="action_view_addenda" type="object" class="oe_stat_button" icon="fa-pencil-square-o" invisible="addendum_count == 0">
+                            <field name="addendum_count" widget="statinfo" string="Addenda"/>
+                        </button>
+                    </div>
                     <div class="oe_title">
                         <h1><field name="name" readonly="1"/></h1>
                     </div>
                     <group>
-                        <group>
-                            <field name="project_id" readonly="state != 'draft'"/>
-                            <field name="task_id" readonly="state != 'draft'"/>
-                            <field name="block" readonly="state != 'draft'"/>
-                            <field name="unit" readonly="state != 'draft'"/>
-                            <field name="unit_type" readonly="state != 'draft'"/>
-                            <field name="discipline_id" readonly="state != 'draft'"/>
-                        </group>
-                        <group>
-                            <field name="partner_id" readonly="state != 'draft'"/>
-                            <field name="partner_phone"/>
-                            <field name="user_id" readonly="state == 'closed'"/>
-                            <field name="analytic_account_id" readonly="state != 'draft'"/>
-                            <field name="progress" widget="progressbar" readonly="state in ('draft', 'closed')"/>
+                        <group string="Project &amp; Location">
+                            <field name="spk_type" invisible="1"/>
+                            <field name="task_id" invisible="1"/>
+                            <field name="unit" invisible="1"/>
+                            <field name="unit_type" invisible="1"/>
+                            <field name="unit_type_id" invisible="1"/>
+                            <field name="discipline_id" invisible="1"/>
+                            <field name="discipline_ids" invisible="1"/>
                             <field name="is_late" invisible="1"/>
                             <field name="company_id" invisible="1"/>
                             <field name="currency_id" invisible="1"/>
+                            <field name="parent_spk_id" readonly="1" invisible="not parent_spk_id"/>
+                            <field name="project_id" readonly="state != 'draft'"/>
+                            <field name="stage_id" string="Block" readonly="state != 'draft'" options="{'no_create': True}" context="{'default_project_ids': [project_id]}"/>
+                            <field name="block" invisible="stage_id" readonly="state != 'draft'"/>
+                            <field name="task_ids" widget="many2many_tags" string="Housing Units" readonly="state != 'draft'" options="{'no_create': True}" domain="stage_id and [('project_id', '=', project_id), '|', ('stage_id', '=', stage_id), ('bpsp_block', '=', block)] or [('project_id', '=', project_id)]"/>
+                            <field name="total_units_count" string="Total Units" readonly="1" invisible="total_units_count == 0"/>
+                            <field name="job_name" readonly="state != 'draft'"/>
+                            <field name="site_location_id" readonly="state == 'closed'"/>
                         </group>
-                    </group>
-                    <group>
-                        <group>
+                        <group string="Subcontractor &amp; Schedule">
+                            <field name="partner_id" readonly="state != 'draft'"/>
+                            <field name="partner_contact" readonly="state != 'draft'"/>
+                            <field name="partner_phone"/>
+                            <field name="user_id" readonly="state == 'closed'"/>
                             <field name="date_issued" readonly="state != 'draft'"/>
                             <field name="date_start" readonly="state != 'draft'"/>
                             <field name="date_end" readonly="state != 'draft'"/>
                             <field name="duration"/>
-                        </group>
-                        <group>
-                            <field name="actual_start" readonly="state in ('draft', 'closed')"/>
-                            <field name="actual_end" readonly="state in ('draft', 'closed')"/>
-                            <field name="total_work_value"/>
-                            <field name="total_material"/>
-                            <field name="grand_total"/>
+                            <field name="progress" widget="progressbar" readonly="state in ('draft', 'closed')"/>
                         </group>
                     </group>
+                    <group string="Work Disciplines">
+                        <field name="discipline_line_ids" nolabel="1" colspan="2" readonly="state != 'draft'">
+                            <list editable="bottom">
+                                <field name="sequence" widget="handle"/>
+                                <field name="discipline_id"/>
+                                <field name="notes" optional="show"/>
+                            </list>
+                        </field>
+                    </group>
+                    <group string="Housing Units Categorized by Type" invisible="not task_ids">
+                        <field name="unit_summary_ids" nolabel="1" colspan="2" readonly="1">
+                            <list>
+                                <field name="unit_type_name" string="Unit Type"/>
+                                <field name="unit_count" string="Number of Units" sum="Total"/>
+                                <field name="unit_names" string="Housing Units Included"/>
+                            </list>
+                        </field>
+                    </group>
                     <notebook>
-                        <page string="Lingkup Pekerjaan" name="scope">
+                        <page string="Scope of Work" name="scope">
                             <field name="line_ids" readonly="state in ('done', 'closed')">
                                 <list editable="bottom">
                                     <field name="sequence" widget="handle"/>
+                                    <field name="discipline_id" domain="[('id', 'in', parent.discipline_ids)]"/>
+                                    <field name="product_id" domain="discipline_id and [('discipline_id', '=', discipline_id)] or [('discipline_id', 'in', parent.discipline_ids)]"/>
                                     <field name="name"/>
-                                    <field name="qty"/>
-                                    <field name="uom_id"/>
-                                    <field name="unit_price"/>
+                                    <field name="qty" optional="hide" options="{'hide_trailing_zeros': True}"/>
+                                    <field name="uom_id" optional="hide"/>
+                                    <field name="price_upah" optional="hide"/>
+                                    <field name="price_bahan" optional="hide"/>
+                                    <field name="price_alat" optional="hide"/>
+                                    <field name="unit_price" string="Price"/>
                                     <field name="subtotal"/>
                                     <field name="notes"/>
                                     <field name="currency_id" column_invisible="1"/>
                                 </list>
                             </field>
+                            <group class="oe_subtotal_footer">
+                                <field name="total_work_value"/>
+                                <field name="addendum_amount" invisible="addendum_amount == 0"/>
+                                <field name="grand_total" class="oe_subtotal_footer_separator"/>
+                                <field name="allocated_amount" invisible="spk_type != 'general'"/>
+                                <field name="unallocated_amount" invisible="spk_type != 'general'"/>
+                            </group>
+                            <group>
+                                <field name="amount_words" readonly="1"/>
+                            </group>
                         </page>
-                        <page string="Kebutuhan Material" name="material">
-                            <field name="material_ids" readonly="state in ('done', 'closed')">
+                        <page string="Contract Terms" name="terms">
+                            <group>
+                                <group string="Terms &amp; Conditions">
+                                    <field name="contract_type" readonly="state != 'draft'"/>
+                                    <field name="retention_percent" readonly="state != 'draft'"/>
+                                    <field name="tax_status" readonly="state != 'draft'"/>
+                                    <field name="payment_term_text" readonly="state != 'draft'"/>
+                                    <field name="other_terms" readonly="state != 'draft'"/>
+                                    <field name="attachment_note" readonly="state != 'draft'"/>
+                                </group>
+                                <group string="Execution, Signatories &amp; Accounting">
+                                    <field name="location_name" readonly="state != 'draft'"/>
+                                    <field name="work_volume" readonly="state != 'draft'"/>
+                                    <field name="work_uom_id" readonly="state != 'draft'"/>
+                                    <field name="actual_start" readonly="state in ('draft', 'closed')"/>
+                                    <field name="actual_end" readonly="state in ('draft', 'closed')"/>
+                                    <field name="user_job_title" readonly="state == 'closed'"/>
+                                    <field name="director_id" readonly="state == 'closed'"/>
+                                    <field name="finance_user_id" readonly="state == 'closed'"/>
+                                    <field name="analytic_account_id" readonly="state != 'draft'"/>
+                                    <field name="material_tolerance_percent" string="Material Tolerance (%)" readonly="1"/>
+                                </group>
+                            </group>
+                        </page>
+                        <page string="Material Requirements" name="material">
+                            <field name="material_ids" readonly="state == 'closed'">
                                 <list editable="bottom">
                                     <field name="product_id"/>
-                                    <field name="uom_id"/>
-                                    <field name="planned_qty"/>
-                                    <field name="actual_qty"/>
-                                    <field name="unit_cost"/>
-                                    <field name="total_cost"/>
-                                    <field name="move_id" optional="hide"/>
+                                    <field name="allowed_uom_ids" column_invisible="1"/>
+                                    <field name="uom_id" domain="[('id', 'in', allowed_uom_ids)]"/>
+                                    <field name="uom_conversion_display" string="Equivalent" optional="show"/>
+                                    <field name="planned_qty" options="{'hide_trailing_zeros': True}"/>
+                                    <field name="tolerance_percent" string="Tol (%)" optional="show"/>
+                                    <field name="tolerance_qty" string="Tol Limit" optional="hide" options="{'hide_trailing_zeros': True}"/>
+                                    <field name="max_allowed_qty" string="Max Permitted" optional="hide" options="{'hide_trailing_zeros': True}"/>
+                                    <field name="delivered_qty" string="Delivered" options="{'hide_trailing_zeros': True}"/>
+                                    <field name="actual_qty" string="Consumed" options="{'hide_trailing_zeros': True}"/>
+                                    <field name="returned_qty" string="Returned" options="{'hide_trailing_zeros': True}" optional="show"/>
+                                    <field name="net_delivered_qty" string="Net Delivered" options="{'hide_trailing_zeros': True}" optional="hide"/>
+                                    <field name="leftover_qty" string="Leftover" options="{'hide_trailing_zeros': True}" decoration-warning="leftover_qty > 0"/>
+                                    <field name="is_leftover_tolerated" column_invisible="1"/>
+                                    <field name="leftover_disposition" widget="badge"
+                                        decoration-muted="leftover_disposition == 'tolerated'"
+                                        decoration-warning="leftover_disposition == 'pending'"
+                                        decoration-info="leftover_disposition == 'returned'"
+                                        decoration-success="leftover_disposition == 'kept_on_site'"
+                                        decoration-primary="leftover_disposition == 'reallocated'"/>
+                                    <field name="disposition_notes" optional="show"/>
+                                    <field name="qty_balance" string="Balance" options="{'hide_trailing_zeros': True}" optional="hide"/>
+                                    <field name="unit_cost" optional="hide"/>
                                     <field name="currency_id" column_invisible="1"/>
                                 </list>
                             </field>
                         </page>
-                        <page string="Timesheet" name="timesheet">
-                            <field name="timesheet_ids" context="{'default_spk_id': id, 'default_project_id': project_id, 'default_task_id': task_id}">
+                        <page string="Subcon Workers" name="labor">
+                            <field name="labor_ids" readonly="state == 'closed'" context="{'default_partner_id': partner_id}">
                                 <list editable="bottom">
                                     <field name="date"/>
-                                    <field name="employee_id"/>
-                                    <field name="name"/>
-                                    <field name="unit_amount" widget="float_time"/>
-                                    <field name="project_id" column_invisible="1"/>
-                                    <field name="task_id" column_invisible="1"/>
+                                    <field name="partner_id"/>
+                                    <field name="worker_name"/>
+                                    <field name="hours" widget="float_time"/>
+                                    <field name="amount" optional="hide"/>
+                                    <field name="currency_id" column_invisible="1"/>
                                 </list>
                             </field>
                         </page>
-                        <page string="Ringkasan" name="summary">
+                        <page string="Addenda" name="addenda">
+                            <field name="addendum_ids" readonly="1">
+                                <list decoration-info="amount_change != 0" decoration-warning="days_change != 0">
+                                    <field name="sequence" widget="handle"/>
+                                    <field name="name"/>
+                                    <field name="date"/>
+                                    <field name="subject"/>
+                                    <field name="amount_change"/>
+                                    <field name="days_change"/>
+                                    <field name="user_id"/>
+                                    <button name="action_print_addendum" type="object" string="Print PDF" icon="fa-print" class="btn-link"/>
+                                    <field name="currency_id" column_invisible="1"/>
+                                </list>
+                                <form>
+                                    <header>
+                                        <button name="action_print_addendum" type="object" string="Print PDF" class="btn-primary" icon="fa-print"/>
+                                    </header>
+                                    <sheet>
+                                        <div class="oe_title">
+                                            <h1><field name="name" readonly="1"/></h1>
+                                        </div>
+                                        <group>
+                                            <group>
+                                                <field name="spk_id" readonly="1"/>
+                                                <field name="project_id" readonly="1"/>
+                                                <field name="partner_id" readonly="1"/>
+                                                <field name="block" readonly="1"/>
+                                                <field name="unit" readonly="1"/>
+                                                <field name="discipline_id" readonly="1"/>
+                                            </group>
+                                            <group>
+                                                <field name="date"/>
+                                                <field name="amount_change"/>
+                                                <field name="days_change"/>
+                                                <field name="new_date_end" readonly="1"/>
+                                                <field name="user_id" readonly="1"/>
+                                                <field name="currency_id" invisible="1"/>
+                                                <field name="company_id" invisible="1"/>
+                                            </group>
+                                        </group>
+                                        <group>
+                                            <field name="subject"/>
+                                            <field name="description"/>
+                                        </group>
+                                        <group string="Attachments">
+                                            <field name="attachment_ids" widget="many2many_binary"/>
+                                        </group>
+                                    </sheet>
+                                    <chatter/>
+                                </form>
+                            </field>
+                        </page>
+                        <page string="Unit SPKs Breakdown" name="unit_breakdown" invisible="spk_type != 'general'">
+                            <field name="child_spk_ids" readonly="1">
+                                <list decoration-info="state == 'draft'" decoration-warning="state == 'confirmed'" decoration-primary="state == 'progress'" decoration-success="state == 'done'" decoration-muted="state == 'closed'">
+                                    <field name="name"/>
+                                    <field name="task_id"/>
+                                    <field name="block"/>
+                                    <field name="unit"/>
+                                    <field name="unit_type"/>
+                                    <field name="discipline_id"/>
+                                    <field name="date_start"/>
+                                    <field name="date_end"/>
+                                    <field name="total_work_value"/>
+                                    <field name="grand_total"/>
+                                    <field name="progress" widget="progressbar"/>
+                                    <field name="state" widget="badge"/>
+                                </list>
+                            </field>
+                        </page>
+                        <page string="Summary" name="summary">
                             <group>
-                                <field name="total_work_value"/>
-                                <field name="total_material"/>
-                                <field name="grand_total"/>
+                                <group string="Scope of Work Budget">
+                                    <field name="total_work_value"/>
+                                    <field name="addendum_amount" invisible="addendum_amount == 0"/>
+                                    <field name="grand_total"/>
+                                </group>
+                                <group string="Material Quantities">
+                                    <field name="total_material_planned_qty" options="{'hide_trailing_zeros': True}"/>
+                                    <field name="total_material_delivered_qty" options="{'hide_trailing_zeros': True}"/>
+                                    <field name="total_material_consumed_qty" options="{'hide_trailing_zeros': True}"/>
+                                    <field name="total_material_leftover_qty" options="{'hide_trailing_zeros': True}"/>
+                                </group>
+                            </group>
+                            <group string="Approved RAB vs. This SPK">
+                                <field name="rab_summary_ids" nolabel="1" colspan="2" readonly="1">
+                                    <list>
+                                        <field name="line_type"/>
+                                        <field name="product_id"/>
+                                        <field name="rab_qty" options="{'hide_trailing_zeros': True}"/>
+                                        <field name="spk_qty" options="{'hide_trailing_zeros': True}"/>
+                                        <field name="left_qty" options="{'hide_trailing_zeros': True}" decoration-danger="left_qty &lt; 0" decoration-success="left_qty &gt;= 0"/>
+                                        <field name="rab_amount" sum="Total RAB"/>
+                                        <field name="spk_amount" sum="Total SPK"/>
+                                        <field name="left_amount" sum="Total Left" decoration-danger="left_amount &lt; 0" decoration-success="left_amount &gt;= 0"/>
+                                        <field name="currency_id" column_invisible="1"/>
+                                    </list>
+                                </field>
                             </group>
                         </page>
                     </notebook>
@@ -179,21 +365,29 @@
             <search>
                 <field name="name"/>
                 <field name="project_id"/>
+                <field name="stage_id" string="Block"/>
+                <field name="task_ids" string="Housing Unit"/>
                 <field name="block"/>
                 <field name="unit"/>
                 <field name="discipline_id"/>
                 <field name="partner_id"/>
-                <filter name="late" string="Lewat Jatuh Tempo" domain="[('is_late', '=', True)]"/>
+                <filter name="general_spk" string="General SPK (Pool)" domain="[('spk_type', '=', 'general')]"/>
+                <filter name="unit_spk" string="Unit SPK" domain="[('spk_type', '=', 'unit')]"/>
+                <separator/>
+                <filter name="late" string="Overdue" domain="[('is_late', '=', True)]"/>
                 <separator/>
                 <filter name="draft" string="Draft" domain="[('state', '=', 'draft')]"/>
-                <filter name="progress" string="Berjalan" domain="[('state', '=', 'progress')]"/>
-                <filter name="done" string="Selesai" domain="[('state', '=', 'done')]"/>
+                <filter name="progress" string="In Progress" domain="[('state', '=', 'progress')]"/>
+                <filter name="done" string="Done" domain="[('state', '=', 'done')]"/>
                 <group>
-                    <filter name="group_project" string="Proyek" context="{'group_by': 'project_id'}"/>
-                    <filter name="group_block" string="Blok" context="{'group_by': 'block'}"/>
+                    <filter name="group_spk_type" string="SPK Type" context="{'group_by': 'spk_type'}"/>
+                    <filter name="group_parent_spk" string="General Pool" context="{'group_by': 'parent_spk_id'}"/>
+                    <filter name="group_project" string="Project" context="{'group_by': 'project_id'}"/>
+                    <filter name="group_stage" string="Block (Stage)" context="{'group_by': 'stage_id'}"/>
+                    <filter name="group_block" string="Block" context="{'group_by': 'block'}"/>
                     <filter name="group_unit" string="Unit" context="{'group_by': 'unit'}"/>
-                    <filter name="group_discipline" string="Jenis Pekerjaan" context="{'group_by': 'discipline_id'}"/>
-                    <filter name="group_partner" string="Sub-Kontraktor" context="{'group_by': 'partner_id'}"/>
+                    <filter name="group_discipline" string="Work Discipline" context="{'group_by': 'discipline_id'}"/>
+                    <filter name="group_partner" string="Subcontractor" context="{'group_by': 'partner_id'}"/>
                     <filter name="group_state" string="Status" context="{'group_by': 'state'}"/>
                 </group>
             </search>
@@ -201,7 +395,7 @@
     </record>
 
     <record id="action_construction_spk" model="ir.actions.act_window">
-        <field name="name">SPK</field>
+        <field name="name">SPK (Work Orders)</field>
         <field name="res_model">construction.spk</field>
         <field name="view_mode">list,kanban,form</field>
         <field name="search_view_id" ref="view_construction_spk_search"/>
@@ -209,7 +403,7 @@
     </record>
 
     <record id="action_construction_discipline" model="ir.actions.act_window">
-        <field name="name">Jenis Pekerjaan</field>
+        <field name="name">Work Disciplines</field>
         <field name="res_model">construction.discipline</field>
         <field name="view_mode">list</field>
     </record>
@@ -225,10 +419,317 @@
                     <field name="quantity"/>
                 </group>
                 <footer>
-                    <button name="action_load_materials" type="object" string="Muat Material" class="btn-primary"/>
-                    <button string="Batal" special="cancel"/>
+                    <button name="action_load_materials" type="object" string="Load Materials" class="btn-primary"/>
+                    <button string="Cancel" special="cancel"/>
                 </footer>
             </form>
+        </field>
+    </record>
+
+    <record id="view_construction_spk_addendum_list" model="ir.ui.view">
+        <field name="name">construction.spk.addendum.list</field>
+        <field name="model">construction.spk.addendum</field>
+        <field name="arch" type="xml">
+            <list decoration-info="amount_change != 0" decoration-warning="days_change != 0">
+                <field name="sequence" widget="handle"/>
+                <field name="name"/>
+                <field name="date"/>
+                <field name="spk_id"/>
+                <field name="project_id"/>
+                <field name="partner_id"/>
+                <field name="block"/>
+                <field name="unit"/>
+                <field name="discipline_id"/>
+                <field name="subject"/>
+                <field name="amount_change"/>
+                <field name="days_change"/>
+                <field name="user_id"/>
+                <button name="action_print_addendum" type="object" string="Print PDF" icon="fa-print" class="btn-link"/>
+                <field name="currency_id" column_invisible="1"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_construction_spk_addendum_form" model="ir.ui.view">
+        <field name="name">construction.spk.addendum.form</field>
+        <field name="model">construction.spk.addendum</field>
+        <field name="arch" type="xml">
+            <form>
+                <header>
+                    <button name="action_print_addendum" type="object" string="Print PDF" class="btn-primary" icon="fa-print"/>
+                </header>
+                <sheet>
+                    <div class="oe_title">
+                        <h1><field name="name" readonly="1"/></h1>
+                    </div>
+                    <group>
+                        <group>
+                            <field name="spk_id" readonly="1"/>
+                            <field name="project_id" readonly="1"/>
+                            <field name="partner_id" readonly="1"/>
+                            <field name="block" readonly="1"/>
+                            <field name="unit" readonly="1"/>
+                            <field name="discipline_id" readonly="1"/>
+                        </group>
+                        <group>
+                            <field name="date"/>
+                            <field name="amount_change"/>
+                            <field name="days_change"/>
+                            <field name="new_date_end" readonly="1"/>
+                            <field name="user_id" readonly="1"/>
+                            <field name="currency_id" invisible="1"/>
+                            <field name="company_id" invisible="1"/>
+                        </group>
+                    </group>
+                    <group>
+                        <field name="subject"/>
+                        <field name="description"/>
+                    </group>
+                    <group string="Attachments">
+                        <field name="attachment_ids" widget="many2many_binary"/>
+                    </group>
+                </sheet>
+                <chatter/>
+            </form>
+        </field>
+    </record>
+
+    <record id="view_construction_spk_addendum_search" model="ir.ui.view">
+        <field name="name">construction.spk.addendum.search</field>
+        <field name="model">construction.spk.addendum</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="name"/>
+                <field name="spk_id"/>
+                <field name="project_id"/>
+                <field name="partner_id"/>
+                <field name="subject"/>
+                <group>
+                    <filter name="group_project" string="Project" context="{'group_by': 'project_id'}"/>
+                    <filter name="group_spk" string="SPK" context="{'group_by': 'spk_id'}"/>
+                    <filter name="group_partner" string="Subcontractor" context="{'group_by': 'partner_id'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_construction_spk_addendum" model="ir.actions.act_window">
+        <field name="name">SPK Addenda</field>
+        <field name="res_model">construction.spk.addendum</field>
+        <field name="view_mode">list,form</field>
+        <field name="search_view_id" ref="view_construction_spk_addendum_search"/>
+    </record>
+
+    <record id="action_spk_addendum_wizard" model="ir.actions.act_window">
+        <field name="name">Create SPK Addendum</field>
+        <field name="res_model">spk.addendum.wizard</field>
+        <field name="view_mode">form</field>
+        <field name="target">new</field>
+    </record>
+
+    <record id="view_spk_addendum_wizard_form" model="ir.ui.view">
+        <field name="name">spk.addendum.wizard.form</field>
+        <field name="model">spk.addendum.wizard</field>
+        <field name="arch" type="xml">
+            <form string="Create SPK Addendum">
+                <sheet>
+                    <div class="alert alert-info" role="alert">
+                        Creating an addendum creates a permanent legal history record for this SPK.
+                    </div>
+                    <group>
+                        <group>
+                            <field name="spk_id" readonly="1"/>
+                            <field name="date"/>
+                            <field name="subject" placeholder="e.g. Scope addition for bathroom wall &amp; time extension"/>
+                        </group>
+                        <group>
+                            <field name="amount_change"/>
+                            <field name="days_change"/>
+                            <field name="change_scope"/>
+                            <field name="change_material"/>
+                            <field name="currency_id" invisible="1"/>
+                        </group>
+                    </group>
+                    <group>
+                        <field name="description" placeholder="Specify clause amendments, reason for variation, revised specs..."/>
+                    </group>
+                    <group string="Scope of Work Changes" invisible="not change_scope">
+                        <field name="scope_line_ids" nolabel="1" colspan="2">
+                            <list editable="bottom">
+                                <field name="discipline_id"/>
+                                <field name="product_id"/>
+                                <field name="name"/>
+                                <field name="qty" optional="hide"/>
+                                <field name="unit_price"/>
+                            </list>
+                        </field>
+                    </group>
+                    <group string="Material Requirement Changes" invisible="not change_material">
+                        <field name="material_line_ids" nolabel="1" colspan="2">
+                            <list editable="bottom">
+                                <field name="product_id"/>
+                                <field name="uom_id"/>
+                                <field name="planned_qty"/>
+                            </list>
+                        </field>
+                    </group>
+                    <group string="Attachments">
+                        <field name="attachment_ids" widget="many2many_binary"/>
+                    </group>
+                </sheet>
+                <footer>
+                    <button name="action_create_addendum" type="object" string="Create Addendum" class="btn-primary"/>
+                    <button string="Cancel" class="btn-secondary" special="cancel"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_project_addendum_wizard" model="ir.actions.act_window">
+        <field name="name">Create Project Addendum</field>
+        <field name="res_model">project.addendum.wizard</field>
+        <field name="view_mode">form</field>
+        <field name="target">new</field>
+    </record>
+
+    <record id="view_project_addendum_wizard_form" model="ir.ui.view">
+        <field name="name">project.addendum.wizard.form</field>
+        <field name="model">project.addendum.wizard</field>
+        <field name="arch" type="xml">
+            <form string="Create Project Addendum">
+                <sheet>
+                    <div class="alert alert-info" role="alert">
+                        Project has started. Use this Addendum to update Approved RAB, Planned Dates, or Material Tolerance.
+                    </div>
+                    <group>
+                        <group>
+                            <field name="project_id" readonly="1"/>
+                            <field name="date"/>
+                            <field name="subject" placeholder="e.g. Additional RAB for Drainage &amp; Extension"/>
+                        </group>
+                        <group>
+                            <field name="change_rab"/>
+                            <field name="change_dates"/>
+                            <field name="change_tolerance"/>
+                        </group>
+                    </group>
+                    <group>
+                        <field name="description" placeholder="Specify justification for Project RAB / Date / Tolerance changes..."/>
+                    </group>
+                    <group string="Approved RAB Changes" invisible="not change_rab">
+                        <field name="rab_line_ids" nolabel="1" colspan="2">
+                            <list editable="bottom">
+                                <field name="product_id"/>
+                                <field name="new_approved_qty"/>
+                                <field name="new_estimated_price"/>
+                                <field name="notes"/>
+                            </list>
+                        </field>
+                    </group>
+                    <group string="Planned Dates Changes" invisible="not change_dates">
+                        <field name="new_date_start"/>
+                        <field name="new_date_end"/>
+                    </group>
+                    <group string="Material Tolerance Changes" invisible="not change_tolerance">
+                        <field name="new_tolerance_percent"/>
+                    </group>
+                    <group string="Attachments">
+                        <field name="attachment_ids" widget="many2many_binary"/>
+                    </group>
+                </sheet>
+                <footer>
+                    <button name="action_create_project_addendum" string="Confirm &amp; Apply Project Addendum" type="object" class="btn-primary"/>
+                    <button string="Cancel" class="btn-secondary" special="cancel"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <record id="view_spk_breakdown_wizard_form" model="ir.ui.view">
+        <field name="name">spk.breakdown.wizard.form</field>
+        <field name="model">spk.breakdown.wizard</field>
+        <field name="arch" type="xml">
+            <form string="Break down SPK to Units">
+                <sheet>
+                    <div class="alert alert-info" role="alert">
+                        Break down this General SPK (Pool) into individual Unit SPKs for each unit task.
+                    </div>
+                    <group>
+                        <group string="General SPK (Pool)">
+                            <field name="spk_id" readonly="1"/>
+                            <field name="project_id" readonly="1"/>
+                            <field name="discipline_id" readonly="1"/>
+                        </group>
+                        <group string="Allocation Settings">
+                            <field name="allocation_method"/>
+                            <field name="load_bom"/>
+                            <field name="auto_confirm"/>
+                        </group>
+                    </group>
+                    <group string="Target Units">
+                        <field name="block" placeholder="e.g. A (filters and auto-selects units in Block A)"/>
+                        <field name="num_units" readonly="1"/>
+                        <field name="task_ids" widget="many2many_tags" placeholder="Select target unit tasks..."/>
+                    </group>
+                </sheet>
+                <footer>
+                    <button name="action_breakdown" string="Generate Unit SPKs" type="object" class="btn-primary"/>
+                    <button string="Cancel" class="btn-secondary" special="cancel"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <record id="view_spk_material_return_wizard_form" model="ir.ui.view">
+        <field name="name">spk.material.return.wizard.form</field>
+        <field name="model">spk.material.return.wizard</field>
+        <field name="arch" type="xml">
+            <form string="Handle Leftover / Return Materials">
+                <sheet>
+                    <div class="alert alert-info" role="alert">
+                        Process leftover materials on site: Return to Central Warehouse, Keep on Site (Buffer), or Reallocate to another unit.
+                    </div>
+                    <group>
+                        <group>
+                            <field name="spk_id" readonly="1"/>
+                            <field name="project_id" readonly="1"/>
+                        </group>
+                        <group>
+                            <field name="site_location_id" readonly="1"/>
+                        </group>
+                    </group>
+                    <field name="line_ids">
+                        <list editable="bottom" create="0" delete="0">
+                            <field name="product_id" readonly="1"/>
+                            <field name="uom_id" readonly="1"/>
+                            <field name="delivered_qty"/>
+                            <field name="actual_qty"/>
+                            <field name="leftover_qty"/>
+                            <field name="tolerance_qty" string="Tol Limit" readonly="1" options="{'hide_trailing_zeros': True}"/>
+                            <field name="is_tolerated" string="Within Tol?" widget="boolean"/>
+                            <field name="qty_to_process"/>
+                            <field name="action_type"/>
+                            <field name="target_spk_id" invisible="action_type != 'reallocate'" required="action_type == 'reallocate'"/>
+                            <field name="notes" placeholder="Buffer reason or notes..."/>
+                        </list>
+                    </field>
+                </sheet>
+                <footer>
+                    <button name="action_process" string="Process Leftover / Returns" type="object" class="btn-primary"/>
+                    <button string="Cancel" class="btn-secondary" special="cancel"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <record id="view_product_template_form_bpsp_discipline" model="ir.ui.view">
+        <field name="name">product.template.form.bpsp.discipline</field>
+        <field name="model">product.template</field>
+        <field name="inherit_id" ref="product.product_template_form_view"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='categ_id']" position="after">
+                <field name="discipline_id"/>
+            </xpath>
         </field>
     </record>
 </odoo>

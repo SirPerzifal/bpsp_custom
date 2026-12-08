@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record model="res.groups.privilege" id="res_groups_privilege_bpsp_stock">
+        <field name="name">BPSP Stock Control</field>
+        <field name="sequence">36</field>
+        <field name="category_id" ref="base.module_category_supply_chain"/>
+    </record>
+
+    <record id="group_stock_approver" model="res.groups">
+        <field name="name">Stock Transfer Approver</field>
+        <field name="sequence">10</field>
+        <field name="privilege_id" ref="res_groups_privilege_bpsp_stock"/>
+        <field name="implied_ids" eval="[(4, ref('stock.group_stock_user'))]"/>
+        <field name="comment">Approves outbound material transfers and inter-site moves.</field>
+    </record>
+</odoo>
