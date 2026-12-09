@@ -87,6 +87,7 @@
                     <button name="action_draft" type="object" string="Reset to Draft" invisible="state not in ('pending_approval', 'confirmed')" groups="bpsp_custom.group_spk_manager"/>
                     <button name="action_open_bom_wizard" type="object" string="Load from BoM" invisible="state in ('done', 'closed')"/>
                     <button name="action_issue_materials" type="object" string="Transfer Materials to Site" class="btn-secondary" invisible="state in ('draft', 'pending_approval', 'closed')"/>
+                    <button name="action_create_rfq" type="object" string="Create RFQ" class="btn-secondary" invisible="state not in ('confirmed', 'progress')"/>
                     <button name="action_open_leftover_wizard" type="object" string="Handle Leftover / Return" class="btn-secondary" invisible="state in ('draft', 'pending_approval', 'closed') or leftover_count == 0"/>
                     <button name="action_print_spk" type="object" string="Print SPK" class="btn-secondary" icon="fa-print" invisible="state == 'draft'"/>
                     <button name="action_print_rab" type="object" string="Print RAB" class="btn-secondary" icon="fa-file-text-o" invisible="state == 'draft'"/>
@@ -101,6 +102,9 @@
                         </button>
                         <button name="action_view_pickings" type="object" class="oe_stat_button" icon="fa-truck" invisible="picking_count == 0">
                             <field name="picking_count" widget="statinfo" string="Transfers"/>
+                        </button>
+                        <button name="action_view_purchases" type="object" class="oe_stat_button" icon="fa-shopping-cart" invisible="purchase_count == 0">
+                            <field name="purchase_count" widget="statinfo" string="Purchases"/>
                         </button>
                         <button name="action_view_addenda" type="object" class="oe_stat_button" icon="fa-pencil-square-o" invisible="addendum_count == 0">
                             <field name="addendum_count" widget="statinfo" string="Addenda"/>

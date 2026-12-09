@@ -2600,6 +2600,63 @@ class TestSpkSignatures(TransactionCase):
         self.assertTrue(spk.is_fully_signed)
         self.assertEqual(spk.state, 'confirmed')
 
+    def test_03_create_rfq_from_confirmed_spk_and_rab_limit(self):
+        mat = self.env['product.product'].create({'name': 'Batu Bata RFQ SPK', 'type': 'consu', 'is_storable': True})
+        svc = self.env['product.product'].create({'name': 'Jasa Pasang RFQ SPK', 'type': 'service', 'discipline_id': self.discipline.id})
+        vendor = self.env['res.partner'].create({'name': 'Vendor Bata RFQ'})
+        proj = self.env['project.project'].create({
+            'name': 'RFQ SPK Project',
+            'bpsp_code': 'RSP',
+            'rab_line_ids': [
+                (0, 0, {'product_id': svc.id, 'approved_qty': 1.0, 'estimated_price': 5000000.0}),
+                (0, 0, {'product_id': mat.id, 'approved_qty': 100.0, 'estimated_price': 1000.0}),
+            ],
+        })
+        task = self.env['project.task'].create({'name': 'Unit R1', 'project_id': proj.id})
+        spk = self.env['construction.spk'].create({
+            'project_id': proj.id,
+            'task_ids': [Command.set([task.id])],
+            'partner_id': self.partner.id,
+            'user_id': self.pm_user.id,
+            'director_id': self.dir_user.id,
+            'finance_user_id': self.fin_user.id,
+            'discipline_id': self.discipline.id,
+            'date_start': '2026-05-01',
+            'date_end': '2026-05-30',
+            'line_ids': [(0, 0, {'discipline_id': self.discipline.id, 'product_id': svc.id, 'name': 'Pasang', 'qty': 1.0, 'unit_price': 2000000.0})],
+            'material_ids': [(0, 0, {'product_id': mat.id, 'planned_qty': 60.0})],
+        })
+        spk.with_user(self.pm_user).action_submit_for_approval()
+        with self.assertRaises(UserError):
+            spk.action_create_rfq()
+        spk.with_user(self.pm_user)._apply_internal_signature('pm', self.sample_sig)
+        spk.with_user(self.dir_user)._apply_internal_signature('director', self.sample_sig)
+        spk.with_user(self.fin_user)._apply_internal_signature('finance', self.sample_sig)
+        spk._apply_vendor_signature(self.sample_sig, 'Vendor R1')
+        self.assertEqual(spk.state, 'confirmed')
+
+        act = spk.action_create_rfq()
+        ctx = act['context']
+        self.assertEqual(ctx['default_project_id'], proj.id)
+        self.assertEqual(ctx['default_spk_id'], spk.id)
+        po = self.env['purchase.order'].create({
+            'partner_id': vendor.id,
+            'project_id': ctx['default_project_id'],
+            'spk_id': ctx['default_spk_id'],
+            'order_line': ctx['default_order_line'],
+        })
+        self.assertEqual(spk.purchase_count, 1)
+        self.assertEqual(po.project_id, proj)
+
+        # Exceeding Approved RAB (110 > 100) still blocked
+        with self.assertRaises(ValidationError):
+            self.env['purchase.order'].create({
+                'partner_id': vendor.id,
+                'project_id': proj.id,
+                'spk_id': spk.id,
+                'order_line': [(0, 0, {'product_id': mat.id, 'product_qty': 110.0, 'product_uom_id': mat.uom_id.id})],
+            })
+
 
 @tagged('post_install', '-at_install')
 class TestSpkVendorPortalHttp(HttpCase):

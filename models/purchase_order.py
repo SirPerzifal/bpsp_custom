@@ -12,6 +12,12 @@ class PurchaseOrder(models.Model):
         string='Project',
         help='Related construction project (for PO numbering and RAB control).',
     )
+    spk_id = fields.Many2one(
+        'construction.spk',
+        string='SPK',
+        copy=False,
+        help='Source SPK when this RFQ/PO was created from a confirmed SPK.',
+    )
     bpsp_receiver_info = fields.Char(
         string='Site Receiver Info',
         help='Displayed on custom PO PDF, e.g. receiver name and phone on site.',

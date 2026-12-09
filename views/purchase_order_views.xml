@@ -43,6 +43,7 @@
 
             <xpath expr="//field[@name='partner_ref']" position="after">
                 <field name="project_id" options="{'no_create': True}" placeholder="Select Project (e.g. Aster Tropika)"/>
+                <field name="spk_id" domain="[('project_id', '=', project_id)]" options="{'no_create': True}" invisible="not project_id and not spk_id"/>
                 <field name="bpsp_receiver_info" placeholder="Receiver name / phone on site"/>
                 <field name="bpsp_receipt_status" widget="badge"
                        decoration-success="bpsp_receipt_status == 'arrived'"

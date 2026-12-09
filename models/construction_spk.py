@@ -245,6 +245,8 @@ class ConstructionSPK(models.Model):
     )
     picking_ids = fields.One2many('stock.picking', 'spk_id', string='Stock Pickings')
     picking_count = fields.Integer(compute='_compute_picking_count')
+    purchase_ids = fields.One2many('purchase.order', 'spk_id', string='RFQs / Purchase Orders')
+    purchase_count = fields.Integer(compute='_compute_purchase_count')
     leftover_count = fields.Integer(string='Pending Leftovers Count', compute='_compute_leftover_count')
     material_tolerance_percent = fields.Float(
         string='Material Tolerance (%)',
@@ -483,6 +485,11 @@ class ConstructionSPK(models.Model):
     def _compute_picking_count(self):
         for spk in self:
             spk.picking_count = len(spk.picking_ids)
+
+    @api.depends('purchase_ids')
+    def _compute_purchase_count(self):
+        for spk in self:
+            spk.purchase_count = len(spk.purchase_ids)
 
     @api.depends('material_ids.leftover_qty', 'material_ids.leftover_disposition')
     def _compute_leftover_count(self):
@@ -1489,6 +1496,56 @@ class ConstructionSPK(models.Model):
         if len(pickings) == 1:
             action.update({'view_mode': 'form', 'res_id': pickings.id})
         return action
+
+    def action_create_rfq(self):
+        """Open a draft RFQ pre-filled from this confirmed SPK's Material Requirements."""
+        self.ensure_one()
+        if self.state not in ('confirmed', 'progress'):
+            raise UserError(self.env._('RFQs can only be created from a Confirmed or In-Progress SPK.'))
+        mat_lines = self.material_ids.filtered(lambda m: m.product_id and m.planned_qty > 0)
+        if not mat_lines:
+            raise UserError(self.env._('Please add Material Requirements with Planned Qty before creating an RFQ.'))
+
+        order_lines = []
+        default_vendor = False
+        for mat in mat_lines:
+            if not default_vendor and mat.product_id.seller_ids:
+                default_vendor = mat.product_id.seller_ids[0].partner_id
+            uom = mat.uom_id or mat.product_id.uom_id
+            order_lines.append((0, 0, {
+                'product_id': mat.product_id.id,
+                'product_qty': mat.planned_qty,
+                'product_uom_id': uom.id,
+            }))
+
+        ctx = {
+            'default_project_id': self.project_id.id,
+            'default_spk_id': self.id,
+            'default_origin': self.name,
+            'default_order_line': order_lines,
+        }
+        if default_vendor:
+            ctx['default_partner_id'] = default_vendor.id
+
+        return {
+            'type': 'ir.actions.act_window',
+            'name': self.env._('Create RFQ from SPK'),
+            'res_model': 'purchase.order',
+            'view_mode': 'form',
+            'target': 'current',
+            'context': ctx,
+        }
+
+    def action_view_purchases(self):
+        self.ensure_one()
+        return {
+            'type': 'ir.actions.act_window',
+            'name': self.env._('RFQs / Purchase Orders'),
+            'res_model': 'purchase.order',
+            'view_mode': 'list,form',
+            'domain': [('id', 'in', self.purchase_ids.ids)],
+            'context': {'default_spk_id': self.id, 'default_project_id': self.project_id.id},
+        }
 
 
 class ConstructionSpkUnitSummary(models.Model):
