@@ -159,17 +159,17 @@ class ConstructionSPK(models.Model):
     contract_type = fields.Char(string='Contract Type', default='Lump Sum')
     tax_status = fields.Char(
         string='Tax Status',
-        default='PPh - Tax borne by employer 2.65%',
+        default='PPh - Pajak ditanggung pemberi kerja sebesar 2.65%',
     )
     payment_term_text = fields.Text(
         string='Payment Terms',
-        default='Paid based on site progress minus 5% retention.',
+        default='Dibayarkan berdasarkan progress Opname di lapangan dikurangi retensi 5%.',
     )
     other_terms = fields.Text(string='Other Terms', default=DEFAULT_OTHER_TERMS)
     retention_percent = fields.Float(string='Retention (%)', default=5.0)
     attachment_note = fields.Char(
         string='Attachment Note',
-        default='Attachments: Siteplan and RAB.',
+        default='Lampiran: Siteplan dan RAB.',
     )
     amount_words = fields.Char(string='Amount in Words', compute='_compute_amount_words')
     site_location_id = fields.Many2one(
@@ -425,11 +425,19 @@ class ConstructionSPK(models.Model):
 
     @api.depends('grand_total', 'currency_id')
     def _compute_amount_words(self):
+        from num2words import num2words
         for spk in self:
-            if spk.currency_id:
-                spk.amount_words = spk.currency_id.amount_to_text(spk.grand_total)
-            else:
+            if not spk.currency_id:
                 spk.amount_words = False
+                continue
+            if spk.currency_id.name == 'IDR':
+                try:
+                    amount_int = int(round(spk.grand_total or 0.0))
+                    spk.amount_words = f"{num2words(amount_int, lang='id').title()} Rupiah"
+                    continue
+                except Exception:
+                    pass
+            spk.amount_words = spk.currency_id.with_context(lang='id_ID').amount_to_text(spk.grand_total)
 
     def _compute_picking_count(self):
         for spk in self:

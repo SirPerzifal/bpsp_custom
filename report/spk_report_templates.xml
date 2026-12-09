@@ -67,8 +67,13 @@
                         <td>Volume Pekerjaan</td>
                         <td>:</td>
                         <td>
-                            <span t-field="o.work_volume"/>
-                            <span t-field="o.work_uom_id"/>
+                            <t t-if="o.work_volume">
+                                <span t-field="o.work_volume"/>
+                                <span t-field="o.work_uom_id"/>
+                            </t>
+                            <t t-else="">
+                                <span t-esc="o.contract_type or 'Borong Upah'"/>
+                            </t>
                         </td>
                     </tr>
                     <tr>
@@ -159,10 +164,10 @@
 
                     <div class="mt-2" style="font-size: 9.5px;">
                         <div t-field="o.attachment_note"/>
-                        <div>Note: SPK, Lampiran dan RAB adalah satu kesatuan yang tidak bisa dilihat secara terpisah.</div>
+                        <div>Catatan: SPK, Lampiran, dan RAB adalah satu kesatuan yang tidak dapat dilihat secara terpisah.</div>
                     </div>
                     <div class="text-end mt-1 text-muted" style="font-size: 8.5px;">
-                        Print by <span t-esc="env.user.name"/> / <span t-esc="datetime.datetime.now().strftime('%d-%b-%Y %H:%M:%S')"/>
+                        Dicetak oleh <span t-esc="env.user.name"/> / <span t-esc="datetime.datetime.now().strftime('%d-%b-%Y %H:%M:%S')"/>
                     </div>
                 </div>
             </div>
@@ -254,7 +259,7 @@
                     <div style="height: 50px;"/>
                     <div class="text-end pe-4">Ttd</div>
                     <div class="text-end mt-2 text-muted" style="font-size: 8.5px;">
-                        Print by <span t-esc="env.user.name"/> / <span t-esc="datetime.datetime.now().strftime('%d-%b-%Y %H:%M:%S')"/>
+                        Dicetak oleh <span t-esc="env.user.name"/> / <span t-esc="datetime.datetime.now().strftime('%d-%b-%Y %H:%M:%S')"/>
                     </div>
                 </div>
             </div>
