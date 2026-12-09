@@ -204,7 +204,8 @@
                                     <field name="retention_percent" readonly="state != 'draft'"/>
                                     <field name="tax_status" readonly="state != 'draft'"/>
                                     <field name="payment_term_text" readonly="state != 'draft'"/>
-                                    <field name="other_terms" readonly="state != 'draft'"/>
+                                    <field name="other_terms" readonly="state != 'draft'" groups="bpsp_custom.group_spk_edit_terms"/>
+                                    <field name="other_terms" readonly="1" groups="!bpsp_custom.group_spk_edit_terms"/>
                                     <field name="attachment_note" readonly="state != 'draft'"/>
                                 </group>
                                 <group string="Execution, Signatories &amp; Accounting">
@@ -214,9 +215,9 @@
                                     <field name="actual_start" readonly="state in ('draft', 'closed')"/>
                                     <field name="actual_end" readonly="state in ('draft', 'closed')"/>
                                     <field name="user_job_title" readonly="state == 'closed'"/>
-                                    <field name="gm_id" readonly="state == 'closed'"/>
-                                    <field name="director_id" readonly="state == 'closed'"/>
-                                    <field name="finance_user_id" readonly="state == 'closed'"/>
+                                    <field name="gm_id" readonly="state == 'closed'" groups="bpsp_custom.group_spk_manage_approvers"/>
+                                    <field name="director_id" readonly="state == 'closed'" groups="bpsp_custom.group_spk_manage_approvers"/>
+                                    <field name="finance_user_id" readonly="state == 'closed'" groups="bpsp_custom.group_spk_manage_approvers"/>
                                     <field name="analytic_account_id" readonly="state != 'draft'"/>
                                     <field name="material_tolerance_percent" string="Material Tolerance (%)" readonly="1"/>
                                 </group>

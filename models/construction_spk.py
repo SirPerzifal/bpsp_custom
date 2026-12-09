@@ -1,7 +1,7 @@
 import re
 from markupsafe import Markup
 from odoo import api, fields, models
-from odoo.exceptions import RedirectWarning, UserError, ValidationError
+from odoo.exceptions import AccessError, RedirectWarning, UserError, ValidationError
 
 
 DEFAULT_OTHER_TERMS = """1. Masa Pemeliharaan 90 hari terhitung dari BASTP I.
@@ -617,6 +617,11 @@ class ConstructionSPK(models.Model):
         return False
 
     def write(self, vals):
+        if not self.env.su and not self.env.is_admin():
+            if 'other_terms' in vals and not self.env.user.has_group('bpsp_custom.group_spk_edit_terms'):
+                raise AccessError(self.env._('Only users with the "SPK: Edit Other Terms" permission can edit Other Terms.'))
+            if any(f in vals for f in ('gm_id', 'director_id', 'finance_user_id')) and not self.env.user.has_group('bpsp_custom.group_spk_manage_approvers'):
+                raise AccessError(self.env._('Only users with the "SPK: Manage Approvers" permission can change GM, Director, or Finance signatories.'))
         if not self.env.context.get('bypass_addendum_lock'):
             protected = {'line_ids', 'date_start', 'date_end', 'discipline_line_ids', 'partner_id', 'task_ids'}
             needs_addendum = bool(protected.intersection(vals.keys())) or self._has_restricted_material_cmd(vals.get('material_ids'))

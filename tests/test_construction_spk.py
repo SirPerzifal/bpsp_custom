@@ -2701,3 +2701,22 @@ class TestSpkSignatures(TransactionCase):
         })
         self.assertEqual(spk.line_ids[0].product_id, svc_multi)
         self.assertEqual(spk.line_ids[1].product_id, svc_multi)
+
+    def test_05_other_terms_and_approvers_group_locks(self):
+        spk = self._create_draft_spk()
+        # pm_user has group_spk_creator only (no group_spk_edit_terms, no group_spk_manage_approvers)
+        with self.assertRaises(AccessError):
+            spk.with_user(self.pm_user).write({'other_terms': 'Modified terms'})
+        with self.assertRaises(AccessError):
+            spk.with_user(self.pm_user).write({'gm_id': self.pm_user.id})
+        with self.assertRaises(AccessError):
+            spk.with_user(self.pm_user).write({'director_id': self.pm_user.id})
+        with self.assertRaises(AccessError):
+            spk.with_user(self.pm_user).write({'finance_user_id': self.pm_user.id})
+
+        # Grant both groups -> edits succeed
+        grp_terms = self.env.ref('bpsp_custom.group_spk_edit_terms')
+        grp_approvers = self.env.ref('bpsp_custom.group_spk_manage_approvers')
+        self.pm_user.write({'group_ids': [Command.link(grp_terms.id), Command.link(grp_approvers.id)]})
+        spk.with_user(self.pm_user).write({'other_terms': 'Allowed terms', 'gm_id': self.gm_user.id})
+        self.assertEqual(spk.other_terms, 'Allowed terms')
