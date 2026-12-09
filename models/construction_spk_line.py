@@ -48,29 +48,34 @@ class ConstructionSPKLine(models.Model):
             if not line.discipline_id and line.spk_id and len(line.spk_id.discipline_line_ids) == 1:
                 line.discipline_id = line.spk_id.discipline_line_ids[0].discipline_id
 
-    @api.depends('discipline_id', 'spk_id.discipline_line_ids.discipline_id')
+    @api.depends('discipline_id', 'spk_id.discipline_line_ids.discipline_id', 'spk_id.project_id.rab_line_ids.product_id')
     def _compute_product_id(self):
         Product = self.env['product.product']
         for line in self:
+            rab_lines = line.spk_id.project_id.rab_line_ids if line.spk_id and line.spk_id.project_id else False
+            rab_prod_ids = rab_lines.mapped('product_id').ids if rab_lines else []
             target_discipline = line.discipline_id
             if not target_discipline and line.spk_id and len(line.spk_id.discipline_line_ids) == 1:
                 target_discipline = line.spk_id.discipline_line_ids[0].discipline_id
             if not target_discipline:
+                if rab_prod_ids and line.product_id and line.product_id.id not in rab_prod_ids:
+                    line.product_id = False
                 continue
             if line.product_id and line.product_id.discipline_id == target_discipline:
-                continue
-            product = Product.search([
-                ('discipline_id', '=', target_discipline.id),
-                ('type', '=', 'service'),
-            ], limit=1) or Product.search([
-                ('discipline_id', '=', target_discipline.id),
-            ], limit=1)
+                if not rab_prod_ids or line.product_id.id in rab_prod_ids:
+                    continue
+            domain_base = [('discipline_id', '=', target_discipline.id)]
+            if rab_prod_ids:
+                domain_base.append(('id', 'in', rab_prod_ids))
+            product = Product.search(domain_base + [('type', '=', 'service')], limit=1) or Product.search(domain_base, limit=1)
             if product:
                 line.product_id = product
                 if not line.uom_id:
                     line.uom_id = product.uom_id
                 if not line.name:
                     line.name = product.name
+            elif rab_prod_ids:
+                line.product_id = False
 
     @api.onchange('product_id')
     def _onchange_product_id(self):

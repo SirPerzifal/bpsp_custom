@@ -1471,13 +1471,24 @@ class TestBpspPurchaseApproval(TransactionCase):
             'standard_price': 85000,
         })
 
-        # 3. Project with Approved RAB of 500 Batang
+        # 3. Project with Approved RAB of 500 Batang + scope service
+        svc_struktur = self.env['product.product'].create({
+            'name': 'Jasa Struktur Besi UoM Test',
+            'type': 'service',
+            'discipline_id': self.env.ref('bpsp_custom.discipline_str').id,
+        })
         project = self.env['project.project'].create({'name': 'Proyek UoM Test', 'bpsp_code': 'UOM'})
         self.env['project.rab.line'].create({
             'project_id': project.id,
             'product_id': rebar10.id,
             'approved_qty': 500.0,
             'uom_id': uom_batang.id,
+        })
+        self.env['project.rab.line'].create({
+            'project_id': project.id,
+            'product_id': svc_struktur.id,
+            'approved_qty': 1.0,
+            'estimated_price': 2000000.0,
         })
 
         # 4. Procurement orders in Ikat: 10 Ikat (= 500 Batang) matches RAB quota exactly
@@ -2164,6 +2175,11 @@ class TestBpspPurchaseApproval(TransactionCase):
                     'approved_qty': 0.0,
                     'estimated_price': 50000.0,
                 }),
+                (0, 0, {
+                    'product_id': svc_elec.id,
+                    'approved_qty': 0.0,
+                    'estimated_price': 50000.0,
+                }),
             ],
         })
         task1 = self.env['project.task'].create({'name': 'Unit 01', 'project_id': project.id})
@@ -2247,6 +2263,29 @@ class TestBpspPurchaseApproval(TransactionCase):
             ],
         })
         self.assertEqual(spk2.line_ids[0].product_id, svc_plumbing)
+
+        # Discipline not in Approved RAB cannot auto-pick a product and blocks SPK save
+        disc_paint = self.env['construction.discipline'].create({'name': 'Pengecatan Test', 'code': 'PNT'})
+        self.env['product.product'].create({
+            'name': 'Jasa Pengecatan Test',
+            'type': 'service',
+            'discipline_id': disc_paint.id,
+        })
+        with self.assertRaises(ValidationError):
+            self.env['construction.spk'].create({
+                'project_id': project.id,
+                'task_ids': [(6, 0, [task2.id])],
+                'partner_id': partner.id,
+                'date_start': '2026-04-01',
+                'date_end': '2026-04-30',
+                'discipline_line_ids': [(0, 0, {'discipline_id': disc_paint.id})],
+                'line_ids': [(0, 0, {
+                    'discipline_id': disc_paint.id,
+                    'name': 'Pekerjaan Pengecatan Unit 02',
+                    'qty': 1.0,
+                    'unit_price': 5000.0,
+                })],
+            })
         with self.assertRaises(RedirectWarning):
             spk2.write({'line_ids': [(1, spk2.line_ids[0].id, {'unit_price': 20000.0})]})
 

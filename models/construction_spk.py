@@ -210,6 +210,16 @@ class ConstructionSPK(models.Model):
         compute='_compute_material_tolerance_percent',
         help='Effective material tolerance percentage for this SPK (inherited from Project, or Company settings).',
     )
+    allowed_rab_product_ids = fields.Many2many(
+        'product.product',
+        compute='_compute_allowed_rab_product_ids',
+        help='Products present in the project Approved RAB (empty when project has no RAB).',
+    )
+
+    @api.depends('project_id.rab_line_ids.product_id')
+    def _compute_allowed_rab_product_ids(self):
+        for spk in self:
+            spk.allowed_rab_product_ids = spk.project_id.rab_line_ids.mapped('product_id')
 
     @api.depends('discipline_line_ids.discipline_id')
     def _compute_discipline_ids(self):
@@ -884,6 +894,29 @@ class ConstructionSPK(models.Model):
         for spk in self:
             if not spk.project_id or not spk.project_id.rab_line_ids:
                 continue
+
+            rab_products = spk.project_id.rab_line_ids.mapped('product_id')
+            for line in spk.line_ids:
+                if not line.product_id:
+                    raise ValidationError(self.env._(
+                        "Scope of Work line '%(desc)s' must have a Product from the Project's Approved RAB.",
+                        desc=line.name or '-',
+                    ))
+                if line.product_id not in rab_products:
+                    raise ValidationError(self.env._(
+                        "Product '%(product)s' is not in the Approved RAB of project '%(project)s'.\n\n"
+                        "Please select an approved RAB product or add it via a Project Addendum first.",
+                        product=line.product_id.display_name,
+                        project=spk.project_id.name,
+                    ))
+            for mat in spk.material_ids:
+                if mat.product_id and mat.product_id not in rab_products:
+                    raise ValidationError(self.env._(
+                        "Material '%(product)s' is not in the Approved RAB of project '%(project)s'.\n\n"
+                        "Please select an approved RAB material or add it via a Project Addendum first.",
+                        product=mat.product_id.display_name,
+                        project=spk.project_id.name,
+                    ))
 
             for rab_line in spk.project_id.rab_line_ids:
                 product = rab_line.product_id
