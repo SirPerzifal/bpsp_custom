@@ -63,3 +63,4 @@ access_project_addendum_rab_line_user,project.addendum.rab.line.user,model_proje
 access_spk_addendum_scope_line_user,spk.addendum.scope.line.user,model_spk_addendum_scope_line,base.group_user,1,1,1,1
 access_spk_addendum_material_line_user,spk.addendum.material.line.user,model_spk_addendum_material_line,base.group_user,1,1,1,1
 
+access_spk_sign_wizard_user,spk.sign.wizard.user,model_spk_sign_wizard,base.group_user,1,1,1,1

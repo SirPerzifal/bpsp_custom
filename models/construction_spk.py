@@ -17,7 +17,7 @@ DEFAULT_OTHER_TERMS = """1. Masa Pemeliharaan 90 hari terhitung dari BASTP I.
 class ConstructionSPK(models.Model):
     _name = 'construction.spk'
     _description = 'Surat Perintah Kerja'
-    _inherit = ['mail.thread', 'mail.activity.mixin']
+    _inherit = ['portal.mixin', 'mail.thread', 'mail.activity.mixin']
     _order = 'id desc'
 
     name = fields.Char(
@@ -139,6 +139,7 @@ class ConstructionSPK(models.Model):
     state = fields.Selection(
         [
             ('draft', 'Draft'),
+            ('pending_approval', 'Waiting Signatures'),
             ('confirmed', 'Confirmed'),
             ('progress', 'In Progress'),
             ('done', 'Done'),
@@ -148,6 +149,46 @@ class ConstructionSPK(models.Model):
         required=True,
         tracking=True,
         copy=False,
+    )
+    bpsp_require_spk_4_signatures = fields.Boolean(
+        related='company_id.bpsp_require_spk_4_signatures',
+    )
+    approval_step = fields.Selection(
+        [
+            ('draft', 'Draft'),
+            ('pm', '1. Project Manager'),
+            ('director', '2. Director'),
+            ('finance', '3. Finance Manager'),
+            ('vendor', '4. Subcontractor / Vendor'),
+            ('done', 'Completed'),
+        ],
+        string='Approval Step',
+        default='draft',
+        copy=False,
+        tracking=True,
+    )
+    pm_signature = fields.Binary(string='PM Signature', copy=False, attachment=False)
+    pm_signed_by = fields.Many2one('res.users', string='PM Signed By', copy=False, readonly=True)
+    pm_signed_on = fields.Datetime(string='PM Signed On', copy=False, readonly=True)
+    director_signature = fields.Binary(string='Director Signature', copy=False, attachment=False)
+    director_signed_by = fields.Many2one('res.users', string='Director Signed By', copy=False, readonly=True)
+    director_signed_on = fields.Datetime(string='Director Signed On', copy=False, readonly=True)
+    finance_signature = fields.Binary(string='Finance Signature', copy=False, attachment=False)
+    finance_signed_by = fields.Many2one('res.users', string='Finance Signed By', copy=False, readonly=True)
+    finance_signed_on = fields.Datetime(string='Finance Signed On', copy=False, readonly=True)
+    vendor_signature = fields.Binary(string='Vendor Signature', copy=False, attachment=False)
+    vendor_signed_name = fields.Char(string='Vendor Signed By', copy=False, readonly=True)
+    vendor_signed_on = fields.Datetime(string='Vendor Signed On', copy=False, readonly=True)
+    vendor_signed_ip = fields.Char(string='Vendor Sign IP', copy=False, readonly=True)
+    vendor_signed_scan = fields.Binary(string='Signed SPK Scan (PDF/Image)', copy=False, attachment=True)
+    vendor_signed_scan_filename = fields.Char(string='Signed Scan Filename', copy=False)
+    is_fully_signed = fields.Boolean(
+        string='All 4 Parties Signed',
+        compute='_compute_is_fully_signed',
+    )
+    vendor_sign_url = fields.Char(
+        string='Vendor Signing Link',
+        compute='_compute_vendor_sign_url',
     )
     progress = fields.Float(string='% Progress', tracking=True)
     is_late = fields.Boolean(string='Overdue', compute='_compute_is_late', search='_search_is_late')
@@ -1042,13 +1083,175 @@ class ConstructionSPK(models.Model):
                                 )
                             raise ValidationError(msg)
 
+    @api.depends(
+        'pm_signed_on',
+        'director_signed_on',
+        'finance_signed_on',
+        'vendor_signed_on',
+        'vendor_signed_scan',
+    )
+    def _compute_is_fully_signed(self):
+        for spk in self:
+            spk.is_fully_signed = bool(
+                spk.pm_signed_on
+                and spk.director_signed_on
+                and spk.finance_signed_on
+                and (spk.vendor_signed_on or spk.vendor_signed_scan)
+            )
+
+    def _compute_vendor_sign_url(self):
+        base_url = self.env['ir.config_parameter'].sudo().get_param('web.base.url', '').rstrip('/')
+        for spk in self:
+            if spk.id and spk.state == 'pending_approval' and spk.approval_step == 'vendor':
+                token = spk.sudo()._portal_ensure_token()
+                spk.vendor_sign_url = f"{base_url}/spk/sign/{spk.id}?access_token={token}"
+            else:
+                spk.vendor_sign_url = False
+
+    def action_submit_for_approval(self):
+        """Submit SPK into the 4-party sequential signature workflow (PM -> Director -> Finance -> Vendor)."""
+        for spk in self:
+            if spk.state != 'draft':
+                raise UserError(self.env._('Only Draft SPKs can be submitted for approval.'))
+            if not spk.line_ids:
+                raise UserError(self.env._('Please define scope of work before submitting the SPK for approval.'))
+            spk._check_spk_rab_limit()
+            spk._assign_number()
+            spk.sudo()._portal_ensure_token()
+            spk.write({
+                'state': 'pending_approval',
+                'approval_step': 'pm',
+            })
+            spk.message_post(body=self.env._('SPK submitted for 4-party sequential signature approval (Step 1: Project Manager).'))
+
+    def action_open_sign_wizard(self):
+        self.ensure_one()
+        if self.state != 'pending_approval' or self.approval_step not in ('pm', 'director', 'finance'):
+            raise UserError(self.env._('This SPK is not currently awaiting an internal signature.'))
+        self._check_signer_authorization(self.approval_step)
+        return {
+            'type': 'ir.actions.act_window',
+            'name': self.env._('Sign & Approve SPK'),
+            'res_model': 'spk.sign.wizard',
+            'view_mode': 'form',
+            'target': 'new',
+            'context': {
+                'default_spk_id': self.id,
+                'default_approval_step': self.approval_step,
+            },
+        }
+
+    def _check_signer_authorization(self, step):
+        self.ensure_one()
+        user = self.env.user
+        is_admin = user.has_group('base.group_system')
+        if step == 'pm':
+            if not (is_admin or user == self.user_id or user.has_group('bpsp_custom.group_spk_creator')):
+                raise UserError(self.env._('Only the Project Manager (or SPK Creator/Manager) can sign Step 1.'))
+        elif step == 'director':
+            if self.director_id:
+                if not (is_admin or user == self.director_id):
+                    raise UserError(self.env._('Only the designated Director (%s) can sign Step 2.', self.director_id.name))
+            elif not (is_admin or user.has_group('bpsp_custom.group_spk_manager')):
+                raise UserError(self.env._('Only an SPK Manager / Director can sign Step 2.'))
+        elif step == 'finance':
+            if self.finance_user_id:
+                if not (is_admin or user == self.finance_user_id):
+                    raise UserError(self.env._('Only the designated Finance Manager (%s) can sign Step 3.', self.finance_user_id.name))
+            elif not (is_admin or user.has_group('account.group_account_user') or user.has_group('bpsp_custom.group_spk_manager')):
+                raise UserError(self.env._('Only Finance or SPK Manager can sign Step 3.'))
+
+    def _apply_internal_signature(self, step, signature_data):
+        self.ensure_one()
+        if self.state != 'pending_approval' or self.approval_step != step:
+            raise UserError(self.env._('SPK is not awaiting signature for step %s.', step))
+        self._check_signer_authorization(step)
+        if not signature_data:
+            raise UserError(self.env._('Please draw or provide a signature before approving.'))
+        now = fields.Datetime.now()
+        user = self.env.user
+        if step == 'pm':
+            self.sudo().write({
+                'pm_signature': signature_data,
+                'pm_signed_by': user.id,
+                'pm_signed_on': now,
+                'approval_step': 'director',
+            })
+            self.sudo().message_post(body=self.env._('Step 1 signed & approved by Project Manager: %s. Next: Director.', user.name))
+        elif step == 'director':
+            vals = {
+                'director_signature': signature_data,
+                'director_signed_by': user.id,
+                'director_signed_on': now,
+                'approval_step': 'finance',
+            }
+            if not self.director_id:
+                vals['director_id'] = user.id
+            self.sudo().write(vals)
+            self.sudo().message_post(body=self.env._('Step 2 signed & approved by Director: %s. Next: Finance Manager.', user.name))
+        elif step == 'finance':
+            vals = {
+                'finance_signature': signature_data,
+                'finance_signed_by': user.id,
+                'finance_signed_on': now,
+                'approval_step': 'vendor',
+            }
+            if not self.finance_user_id:
+                vals['finance_user_id'] = user.id
+            self.sudo().write(vals)
+            self.sudo()._portal_ensure_token()
+            self.sudo().message_post(body=self.env._('Step 3 signed & approved by Finance Manager: %s. Next: Subcontractor / Vendor signature.', user.name))
+
+    def _apply_vendor_signature(self, signature_data, signed_name, ip_addr=False):
+        self.ensure_one()
+        if self.state != 'pending_approval' or self.approval_step != 'vendor':
+            raise UserError(self.env._('This SPK is not currently awaiting Subcontractor signature.'))
+        if not signature_data:
+            raise UserError(self.env._('Please provide a signature.'))
+        now = fields.Datetime.now()
+        self.sudo().write({
+            'vendor_signature': signature_data,
+            'vendor_signed_name': signed_name or self.partner_contact or self.partner_id.name,
+            'vendor_signed_on': now,
+            'vendor_signed_ip': ip_addr or False,
+            'approval_step': 'done',
+        })
+        self.sudo().message_post(
+            body=self.env._('Step 4 signed by Subcontractor (%s). All 4 signatures complete — SPK confirmed.', self.vendor_signed_name)
+        )
+        self.sudo().with_context(bpsp_skip_sig_gate=True).action_confirm()
+
+    def action_upload_vendor_signed(self):
+        """Fallback for SPK Manager when Subcontractor signs physically on paper."""
+        for spk in self:
+            if spk.state != 'pending_approval' or spk.approval_step != 'vendor':
+                raise UserError(self.env._('Upload Signed Scan is only available at Step 4 (Subcontractor).'))
+            if not spk.vendor_signed_scan:
+                raise UserError(self.env._('Please upload the Signed SPK Scan file first.'))
+            spk.write({
+                'vendor_signed_name': spk.partner_contact or spk.partner_id.name,
+                'vendor_signed_on': fields.Datetime.now(),
+                'approval_step': 'done',
+            })
+            spk.message_post(body=self.env._('Step 4 completed via Signed SPK Scan upload by %s. SPK confirmed.', self.env.user.name))
+            spk.with_context(bpsp_skip_sig_gate=True).action_confirm()
+
     def action_confirm(self):
         for spk in self:
             if not spk.line_ids:
                 raise UserError(self.env._('Please define scope of work before confirming the SPK.'))
+            if (
+                spk.bpsp_require_spk_4_signatures
+                and not self.env.context.get('bpsp_skip_sig_gate')
+                and not spk.is_fully_signed
+            ):
+                raise UserError(self.env._(
+                    'All 4 sequential signatures (Project Manager, Director, Finance Manager, Subcontractor) '
+                    'are required before confirming this SPK. Use "Submit for Approval" first.'
+                ))
         self._check_spk_rab_limit()
         self._assign_number()
-        self.write({'state': 'confirmed'})
+        self.write({'state': 'confirmed', 'approval_step': 'done'})
         self._sync_tasks_subcontractor_and_deadline()
 
     def action_progress(self):
@@ -1081,7 +1284,26 @@ class ConstructionSPK(models.Model):
         self.write({'state': 'closed'})
 
     def action_draft(self):
-        self.filtered(lambda spk: spk.state == 'confirmed').write({'state': 'draft'})
+        to_reset = self.filtered(lambda spk: spk.state in ('pending_approval', 'confirmed'))
+        to_reset.write({
+            'state': 'draft',
+            'approval_step': 'draft',
+            'pm_signature': False,
+            'pm_signed_by': False,
+            'pm_signed_on': False,
+            'director_signature': False,
+            'director_signed_by': False,
+            'director_signed_on': False,
+            'finance_signature': False,
+            'finance_signed_by': False,
+            'finance_signed_on': False,
+            'vendor_signature': False,
+            'vendor_signed_name': False,
+            'vendor_signed_on': False,
+            'vendor_signed_ip': False,
+            'vendor_signed_scan': False,
+            'vendor_signed_scan_filename': False,
+        })
 
     def action_open_bom_wizard(self):
         self.ensure_one()

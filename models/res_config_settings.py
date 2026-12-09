@@ -44,3 +44,7 @@ class ResConfigSettings(models.TransientModel):
         related='company_id.bpsp_stock_require_receipt_document',
         readonly=False,
     )
+    bpsp_require_spk_4_signatures = fields.Boolean(
+        related='company_id.bpsp_require_spk_4_signatures',
+        readonly=False,
+    )

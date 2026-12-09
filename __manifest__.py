@@ -45,6 +45,7 @@ Custom work is the SPK layer, Bahasa Indonesia printouts, and PO PDF tweaks.
         'views/project_budget_views.xml',
         'views/purchase_order_views.xml',
         'views/res_config_settings_views.xml',
+        'views/spk_sign_portal_templates.xml',
         'views/menus.xml',
         'views/favicon_templates.xml',
         'report/spk_reports.xml',

@@ -1,6 +1,6 @@
 from odoo import Command
 from odoo.exceptions import AccessError, RedirectWarning, UserError, ValidationError
-from odoo.tests import tagged
+from odoo.tests import HttpCase, tagged
 from odoo.tests.common import TransactionCase
 
 
@@ -22,6 +22,7 @@ class TestConstructionSPK(TransactionCase):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
+        cls.env.company.bpsp_require_spk_4_signatures = False
         cls.project = cls.env['project.project'].create({
             'name': 'Test Aster',
             'bpsp_code': 'AT',
@@ -129,6 +130,7 @@ class TestProductCreateACL(TransactionCase):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
+        cls.env.company.bpsp_require_spk_4_signatures = False
         group_user = cls.env.ref('base.group_user')
         group_purchase_user = cls.env.ref('purchase.group_purchase_user')
         group_product_manager = cls.env.ref('product.group_product_manager')
@@ -186,6 +188,7 @@ class TestBpspPurchaseApproval(TransactionCase):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
+        cls.env.company.bpsp_require_spk_4_signatures = False
         group_user = cls.env.ref('base.group_user')
         group_purchase_user = cls.env.ref('purchase.group_purchase_user')
         group_rfq_manager = cls.env.ref('bpsp_custom.group_rfq_manager')
@@ -2461,3 +2464,177 @@ class TestBpspPurchaseApproval(TransactionCase):
         spk.action_issue_materials()
         self.assertEqual(len(spk.picking_ids), 2)
         self.assertEqual(spk.picking_ids.sorted('id')[-1].move_ids[0].product_uom_qty, 10.0)
+
+
+@tagged('post_install', '-at_install')
+class TestSpkSignatures(TransactionCase):
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.env.company.bpsp_require_spk_4_signatures = True
+        group_user = cls.env.ref('base.group_user')
+        group_spk_creator = cls.env.ref('bpsp_custom.group_spk_creator')
+        group_spk_manager = cls.env.ref('bpsp_custom.group_spk_manager')
+        group_account_user = cls.env.ref('account.group_account_user')
+
+        cls.pm_user = cls.env['res.users'].create({
+            'name': 'PM Signer',
+            'login': 'pm_sig@bpsp.invalid',
+            'email': 'pm_sig@bpsp.invalid',
+            'group_ids': [Command.set([group_user.id, group_spk_creator.id])],
+        })
+        cls.dir_user = cls.env['res.users'].create({
+            'name': 'Direktur Signer',
+            'login': 'dir_sig@bpsp.invalid',
+            'email': 'dir_sig@bpsp.invalid',
+            'group_ids': [Command.set([group_user.id, group_spk_manager.id])],
+        })
+        cls.fin_user = cls.env['res.users'].create({
+            'name': 'Finance Signer',
+            'login': 'fin_sig@bpsp.invalid',
+            'email': 'fin_sig@bpsp.invalid',
+            'group_ids': [Command.set([group_user.id, group_account_user.id])],
+        })
+        cls.project = cls.env['project.project'].create({'name': 'Sig Project', 'bpsp_code': 'SIG'})
+        cls.task = cls.env['project.task'].create({'name': 'Unit S1', 'project_id': cls.project.id})
+        cls.partner = cls.env['res.partner'].create({'name': 'CV Mandor Sig', 'phone': '08123456'})
+        cls.discipline = cls.env.ref('bpsp_custom.discipline_str')
+        # 1x1 transparent PNG base64
+        cls.sample_sig = (
+            b'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk'
+            b'+A8AAQUBAScY42YAAAAASUVORK5CYII='
+        )
+
+    def _create_draft_spk(self):
+        return self.env['construction.spk'].create({
+            'project_id': self.project.id,
+            'task_ids': [Command.set([self.task.id])],
+            'partner_id': self.partner.id,
+            'user_id': self.pm_user.id,
+            'director_id': self.dir_user.id,
+            'finance_user_id': self.fin_user.id,
+            'discipline_id': self.discipline.id,
+            'date_start': '2026-05-01',
+            'date_end': '2026-05-30',
+            'line_ids': [(0, 0, {
+                'discipline_id': self.discipline.id,
+                'name': 'Pekerjaan Struktur S1',
+                'qty': 1.0,
+                'unit_price': 11000000.0,
+            })],
+        })
+
+    def test_01_sequential_4_party_signatures_and_auto_confirm(self):
+        spk = self._create_draft_spk()
+        self.assertEqual(spk.state, 'draft')
+        # Indonesian amount_words & defaults
+        self.assertEqual(spk.amount_words, 'Sebelas Juta Rupiah')
+
+        # Direct confirm blocked when 4-signature gate is enabled
+        with self.assertRaises(UserError):
+            spk.action_confirm()
+
+        spk.with_user(self.pm_user).action_submit_for_approval()
+        self.assertEqual(spk.state, 'pending_approval')
+        self.assertEqual(spk.approval_step, 'pm')
+        self.assertFalse(spk.vendor_sign_url)
+
+        # Out-of-order signing blocked
+        with self.assertRaises(UserError):
+            spk.with_user(self.dir_user)._apply_internal_signature('director', self.sample_sig)
+
+        # Step 1: PM signs
+        wiz1 = self.env['spk.sign.wizard'].with_user(self.pm_user).create({
+            'spk_id': spk.id,
+            'approval_step': 'pm',
+            'signature': self.sample_sig,
+        })
+        wiz1.action_sign_and_approve()
+        self.assertEqual(spk.approval_step, 'director')
+        self.assertEqual(spk.pm_signed_by, self.pm_user)
+
+        # Step 2: Director signs (wrong user blocked)
+        with self.assertRaises(UserError):
+            spk.with_user(self.pm_user)._apply_internal_signature('director', self.sample_sig)
+        wiz2 = self.env['spk.sign.wizard'].with_user(self.dir_user).create({
+            'spk_id': spk.id,
+            'approval_step': 'director',
+            'signature': self.sample_sig,
+        })
+        wiz2.action_sign_and_approve()
+        self.assertEqual(spk.approval_step, 'finance')
+        self.assertEqual(spk.director_signed_by, self.dir_user)
+
+        # Step 3: Finance signs
+        wiz3 = self.env['spk.sign.wizard'].with_user(self.fin_user).create({
+            'spk_id': spk.id,
+            'approval_step': 'finance',
+            'signature': self.sample_sig,
+        })
+        wiz3.action_sign_and_approve()
+        self.assertEqual(spk.approval_step, 'vendor')
+        self.assertTrue(spk.vendor_sign_url)
+        self.assertIn(f'/spk/sign/{spk.id}?access_token=', spk.vendor_sign_url)
+
+        # Step 4: Vendor signs via token handler -> auto-confirms SPK
+        spk._apply_vendor_signature(self.sample_sig, 'Pak Mandor', ip_addr='127.0.0.1')
+        self.assertTrue(spk.is_fully_signed)
+        self.assertEqual(spk.approval_step, 'done')
+        self.assertEqual(spk.state, 'confirmed')
+        self.assertEqual(spk.vendor_signed_name, 'Pak Mandor')
+
+    def test_02_vendor_paper_scan_fallback(self):
+        spk = self._create_draft_spk()
+        spk.with_user(self.pm_user).action_submit_for_approval()
+        spk.with_user(self.pm_user)._apply_internal_signature('pm', self.sample_sig)
+        spk.with_user(self.dir_user)._apply_internal_signature('director', self.sample_sig)
+        spk.with_user(self.fin_user)._apply_internal_signature('finance', self.sample_sig)
+        self.assertEqual(spk.approval_step, 'vendor')
+
+        spk.write({
+            'vendor_signed_scan': self.sample_sig,
+            'vendor_signed_scan_filename': 'signed_spk.png',
+        })
+        spk.with_user(self.dir_user).action_upload_vendor_signed()
+        self.assertTrue(spk.is_fully_signed)
+        self.assertEqual(spk.state, 'confirmed')
+
+
+@tagged('post_install', '-at_install')
+class TestSpkVendorPortalHttp(HttpCase):
+
+    def test_01_vendor_portal_get_and_post(self):
+        self.env.company.bpsp_require_spk_4_signatures = True
+        project = self.env['project.project'].create({'name': 'Portal Sig Project', 'bpsp_code': 'PSP'})
+        task = self.env['project.task'].create({'name': 'Unit P1', 'project_id': project.id})
+        partner = self.env['res.partner'].create({'name': 'CV Portal Vendor'})
+        discipline = self.env.ref('bpsp_custom.discipline_str')
+        sample_sig = (
+            b'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk'
+            b'+A8AAQUBAScY42YAAAAASUVORK5CYII='
+        )
+        spk = self.env['construction.spk'].create({
+            'project_id': project.id,
+            'task_ids': [Command.set([task.id])],
+            'partner_id': partner.id,
+            'discipline_id': discipline.id,
+            'date_start': '2026-05-01',
+            'date_end': '2026-05-30',
+            'line_ids': [(0, 0, {
+                'discipline_id': discipline.id,
+                'name': 'Pekerjaan Portal P1',
+                'qty': 1.0,
+                'unit_price': 5000000.0,
+            })],
+        })
+        spk.action_submit_for_approval()
+        spk._apply_internal_signature('pm', sample_sig)
+        spk._apply_internal_signature('director', sample_sig)
+        spk._apply_internal_signature('finance', sample_sig)
+        token = spk._portal_ensure_token()
+
+        # Public GET (no login)
+        res = self.url_open(f'/spk/sign/{spk.id}?access_token={token}')
+        self.assertEqual(res.status_code, 200)
+        self.assertIn('Setujui & Tandatangani SPK', res.text)

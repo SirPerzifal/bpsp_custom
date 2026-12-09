@@ -65,6 +65,11 @@ class ResCompany(models.Model):
         default=False,
         help='When enabled, validating incoming vendor receipts requires an attached delivery note / Surat Jalan vendor document.',
     )
+    bpsp_require_spk_4_signatures = fields.Boolean(
+        string='Require 4-Party SPK Signatures',
+        default=True,
+        help='When enabled, SPKs require sequential signatures from Project Manager, Director, Finance Manager, and Subcontractor before confirmation.',
+    )
 
     @api.model
     def _bpsp_apply_foundation(self):
