@@ -90,6 +90,17 @@ class ResCompany(models.Model):
         self._bpsp_set_site_route()
         self._bpsp_set_report_layout()
         self._bpsp_enable_uom_group()
+        self._bpsp_sync_product_disciplines()
+
+    @api.model
+    def _bpsp_sync_product_disciplines(self):
+        """Migrate legacy single discipline_id on products into multi-discipline discipline_ids."""
+        products = self.env['product.template'].sudo().search([
+            ('discipline_id', '!=', False),
+            ('discipline_ids', '=', False),
+        ])
+        for prod in products:
+            prod.discipline_ids = [Command.link(prod.discipline_id.id)]
 
     @api.model
     def _bpsp_enable_uom_group(self):

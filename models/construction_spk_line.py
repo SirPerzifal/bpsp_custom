@@ -61,10 +61,13 @@ class ConstructionSPKLine(models.Model):
                 if rab_prod_ids and line.product_id and line.product_id.id not in rab_prod_ids:
                     line.product_id = False
                 continue
-            if line.product_id and line.product_id.discipline_id == target_discipline:
+            if line.product_id and (
+                target_discipline in line.product_id.discipline_ids
+                or line.product_id.discipline_id == target_discipline
+            ):
                 if not rab_prod_ids or line.product_id.id in rab_prod_ids:
                     continue
-            domain_base = [('discipline_id', '=', target_discipline.id)]
+            domain_base = ['|', ('discipline_ids', 'in', [target_discipline.id]), ('discipline_id', '=', target_discipline.id)]
             if rab_prod_ids:
                 domain_base.append(('id', 'in', rab_prod_ids))
             product = Product.search(domain_base + [('type', '=', 'service')], limit=1) or Product.search(domain_base, limit=1)

@@ -2657,6 +2657,39 @@ class TestSpkSignatures(TransactionCase):
                 'order_line': [(0, 0, {'product_id': mat.id, 'product_qty': 110.0, 'product_uom_id': mat.uom_id.id})],
             })
 
+    def test_04_service_product_multiple_disciplines(self):
+        disc_arch = self.env.ref('bpsp_custom.discipline_arc')
+        svc_multi = self.env['product.product'].create({
+            'name': 'Jasa Multi Discipline Test',
+            'type': 'service',
+            'discipline_ids': [Command.set([self.discipline.id, disc_arch.id])],
+        })
+        proj = self.env['project.project'].create({
+            'name': 'Multi Disc Project',
+            'bpsp_code': 'MDP',
+            'rab_line_ids': [
+                (0, 0, {'product_id': svc_multi.id, 'approved_qty': 1.0, 'estimated_price': 10000000.0}),
+            ],
+        })
+        task = self.env['project.task'].create({'name': 'Unit M1', 'project_id': proj.id})
+        spk = self.env['construction.spk'].create({
+            'project_id': proj.id,
+            'task_ids': [Command.set([task.id])],
+            'partner_id': self.partner.id,
+            'discipline_line_ids': [
+                (0, 0, {'discipline_id': self.discipline.id}),
+                (0, 0, {'discipline_id': disc_arch.id}),
+            ],
+            'date_start': '2026-05-01',
+            'date_end': '2026-05-30',
+            'line_ids': [
+                (0, 0, {'discipline_id': self.discipline.id, 'name': 'Struktur Multi', 'qty': 1.0, 'unit_price': 2000000.0}),
+                (0, 0, {'discipline_id': disc_arch.id, 'name': 'Arsitektur Multi', 'qty': 1.0, 'unit_price': 3000000.0}),
+            ],
+        })
+        self.assertEqual(spk.line_ids[0].product_id, svc_multi)
+        self.assertEqual(spk.line_ids[1].product_id, svc_multi)
+
 
 @tagged('post_install', '-at_install')
 class TestSpkVendorPortalHttp(HttpCase):

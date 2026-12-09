@@ -173,7 +173,7 @@
                                 <list editable="bottom">
                                     <field name="sequence" widget="handle"/>
                                     <field name="discipline_id" domain="[('id', 'in', parent.discipline_ids)]"/>
-                                    <field name="product_id" domain="(parent.allowed_rab_product_ids and [('id', 'in', parent.allowed_rab_product_ids)] or []) + (discipline_id and [('discipline_id', '=', discipline_id)] or [('discipline_id', 'in', parent.discipline_ids)])"/>
+                                    <field name="product_id" domain="(parent.allowed_rab_product_ids and [('id', 'in', parent.allowed_rab_product_ids)] or []) + (discipline_id and [('discipline_ids', 'in', [discipline_id])] or [('discipline_ids', 'in', parent.discipline_ids)])"/>
                                     <field name="name"/>
                                     <field name="qty" optional="hide" options="{'hide_trailing_zeros': True}"/>
                                     <field name="uom_id" optional="hide"/>
@@ -777,7 +777,7 @@
         <field name="inherit_id" ref="product.product_template_form_view"/>
         <field name="arch" type="xml">
             <xpath expr="//field[@name='categ_id']" position="after">
-                <field name="discipline_id"/>
+                <field name="discipline_ids" widget="many2many_tags"/>
             </xpath>
         </field>
     </record>
