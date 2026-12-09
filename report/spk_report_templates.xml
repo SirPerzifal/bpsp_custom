@@ -133,37 +133,43 @@
 
                     <table class="table table-borderless w-100 mt-2" style="page-break-inside: avoid !important; break-inside: avoid !important; margin-bottom: 0;">
                         <tr class="text-center" style="page-break-inside: avoid !important;">
-                            <td style="width: 25%; vertical-align: top; border: none; padding: 2px;">
+                            <td style="width: 20%; vertical-align: top; border: none; padding: 2px;">
                                 <div>Dibuat oleh,</div>
                                 <div style="height: 45px; display: flex; align-items: center; justify-content: center;">
-                                    <img t-if="o.pm_signature" t-att-src="image_data_uri(o.pm_signature)" style="max-height: 42px; max-width: 120px;"/>
+                                    <img t-if="o.pm_signature" t-att-src="image_data_uri(o.pm_signature)" style="max-height: 42px; max-width: 100px;"/>
                                 </div>
                                 <div class="fw-bold"><span t-field="o.user_id.name"/></div>
                                 <div><span t-field="o.user_job_title"/></div>
                                 <div>Pihak Pertama</div>
                             </td>
-                            <td style="width: 25%; vertical-align: top; border: none; padding: 2px;">
+                            <td style="width: 20%; vertical-align: top; border: none; padding: 2px;">
+                                <div>Diperiksa oleh,</div>
+                                <div style="height: 45px; display: flex; align-items: center; justify-content: center;">
+                                    <img t-if="o.gm_signature" t-att-src="image_data_uri(o.gm_signature)" style="max-height: 42px; max-width: 100px;"/>
+                                </div>
+                                <div class="fw-bold"><span t-field="o.gm_id.name"/></div>
+                                <div>General Manager</div>
+                            </td>
+                            <td style="width: 20%; vertical-align: top; border: none; padding: 2px;">
                                 <div>Disetujui,</div>
                                 <div style="height: 45px; display: flex; align-items: center; justify-content: center;">
-                                    <img t-if="o.director_signature" t-att-src="image_data_uri(o.director_signature)" style="max-height: 42px; max-width: 120px;"/>
+                                    <img t-if="o.director_signature" t-att-src="image_data_uri(o.director_signature)" style="max-height: 42px; max-width: 100px;"/>
                                 </div>
                                 <div class="fw-bold"><span t-field="o.director_id.name"/></div>
                                 <div>Direktur</div>
                             </td>
-                            <td style="width: 25%; vertical-align: top; border: none; padding: 2px;">
+                            <td style="width: 20%; vertical-align: top; border: none; padding: 2px;">
                                 <div>Diketahui,</div>
                                 <div style="height: 45px; display: flex; align-items: center; justify-content: center;">
-                                    <img t-if="o.finance_signature" t-att-src="image_data_uri(o.finance_signature)" style="max-height: 42px; max-width: 120px;"/>
+                                    <img t-if="o.finance_signature" t-att-src="image_data_uri(o.finance_signature)" style="max-height: 42px; max-width: 100px;"/>
                                 </div>
                                 <div class="fw-bold"><span t-field="o.finance_user_id.name"/></div>
                                 <div>Finance Manager</div>
                             </td>
-                            <td style="width: 25%; vertical-align: top; border: none; padding: 2px;">
+                            <td style="width: 20%; vertical-align: top; border: none; padding: 2px;">
                                 <div>Disetujui,</div>
-                                <div style="height: 45px; display: flex; align-items: center; justify-content: center;">
-                                    <img t-if="o.vendor_signature" t-att-src="image_data_uri(o.vendor_signature)" style="max-height: 42px; max-width: 120px;"/>
-                                </div>
-                                <div class="fw-bold"><span t-esc="o.vendor_signed_name or o.partner_contact"/></div>
+                                <div style="height: 45px;"/>
+                                <div class="fw-bold"><span t-field="o.partner_contact"/></div>
                                 <div>Kontraktor</div>
                                 <div>Pihak Kedua</div>
                             </td>

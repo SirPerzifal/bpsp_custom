@@ -69,7 +69,7 @@
                     <setting id="bpsp_require_spk_4_signatures"
                              string="Require 4-party sequential SPK signatures"
                              company_dependent="1"
-                             help="Require sequential signatures (Project Manager → Director → Finance Manager → Subcontractor) before an SPK is confirmed.">
+                             help="Require sequential signatures (Project Manager → General Manager → Director → Finance Manager) before an SPK is confirmed.">
                         <field name="bpsp_require_spk_4_signatures"/>
                     </setting>
                 </block>

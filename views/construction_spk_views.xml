@@ -77,9 +77,9 @@
                     <button name="action_submit_for_approval" type="object" string="Submit for Approval" class="btn-primary" invisible="state != 'draft' or not bpsp_require_spk_4_signatures" groups="bpsp_custom.group_spk_creator"/>
                     <button name="action_confirm" type="object" string="Confirm" class="btn-primary" invisible="state != 'draft' or bpsp_require_spk_4_signatures" groups="bpsp_custom.group_spk_manager"/>
                     <button name="action_open_sign_wizard" type="object" string="Sign &amp; Approve (PM)" class="btn-primary" invisible="state != 'pending_approval' or approval_step != 'pm'"/>
+                    <button name="action_open_sign_wizard" type="object" string="Sign &amp; Approve (GM)" class="btn-primary" invisible="state != 'pending_approval' or approval_step != 'gm'"/>
                     <button name="action_open_sign_wizard" type="object" string="Sign &amp; Approve (Director)" class="btn-primary" invisible="state != 'pending_approval' or approval_step != 'director'"/>
                     <button name="action_open_sign_wizard" type="object" string="Sign &amp; Approve (Finance)" class="btn-primary" invisible="state != 'pending_approval' or approval_step != 'finance'"/>
-                    <button name="action_upload_vendor_signed" type="object" string="Confirm Vendor Scan" class="btn-primary" invisible="state != 'pending_approval' or approval_step != 'vendor' or not vendor_signed_scan" groups="bpsp_custom.group_spk_manager"/>
                     <button name="action_open_breakdown_wizard" type="object" string="Break down to Units" class="btn-primary" invisible="spk_type != 'general' or state in ('draft', 'pending_approval', 'closed') or total_units_count &gt; 0"/>
                     <button name="action_progress" type="object" string="Start" class="btn-primary" invisible="state != 'confirmed'"/>
                     <button name="action_done" type="object" string="Done" class="btn-primary" invisible="state != 'progress'"/>
@@ -214,6 +214,7 @@
                                     <field name="actual_start" readonly="state in ('draft', 'closed')"/>
                                     <field name="actual_end" readonly="state in ('draft', 'closed')"/>
                                     <field name="user_job_title" readonly="state == 'closed'"/>
+                                    <field name="gm_id" readonly="state == 'closed'"/>
                                     <field name="director_id" readonly="state == 'closed'"/>
                                     <field name="finance_user_id" readonly="state == 'closed'"/>
                                     <field name="analytic_account_id" readonly="state != 'draft'"/>
@@ -334,17 +335,9 @@
                             </field>
                         </page>
                         <page string="Signatures &amp; Approval" name="signatures">
-                            <group>
-                                <group string="Approval Progress">
-                                    <field name="approval_step" readonly="1"/>
-                                    <field name="is_fully_signed" readonly="1"/>
-                                    <field name="vendor_sign_url" widget="CopyClipboardChar" readonly="1"
-                                           invisible="state != 'pending_approval' or approval_step != 'vendor'"/>
-                                </group>
-                                <group string="Offline Paper Fallback (Step 4)" invisible="state != 'pending_approval' or approval_step != 'vendor'">
-                                    <field name="vendor_signed_scan" filename="vendor_signed_scan_filename"/>
-                                    <field name="vendor_signed_scan_filename" invisible="1"/>
-                                </group>
+                            <group string="Approval Progress">
+                                <field name="approval_step" readonly="1"/>
+                                <field name="is_fully_signed" readonly="1"/>
                             </group>
                             <group>
                                 <group string="1. Project Manager (Dibuat oleh)">
@@ -352,21 +345,20 @@
                                     <field name="pm_signed_on" readonly="1"/>
                                     <field name="pm_signature" widget="image" readonly="1" options="{'size': [180, 70]}"/>
                                 </group>
-                                <group string="2. Director (Disetujui)">
+                                <group string="2. General Manager (Diperiksa oleh)">
+                                    <field name="gm_signed_by" readonly="1"/>
+                                    <field name="gm_signed_on" readonly="1"/>
+                                    <field name="gm_signature" widget="image" readonly="1" options="{'size': [180, 70]}"/>
+                                </group>
+                                <group string="3. Director (Disetujui)">
                                     <field name="director_signed_by" readonly="1"/>
                                     <field name="director_signed_on" readonly="1"/>
                                     <field name="director_signature" widget="image" readonly="1" options="{'size': [180, 70]}"/>
                                 </group>
-                                <group string="3. Finance Manager (Diketahui)">
+                                <group string="4. Finance Manager (Diketahui)">
                                     <field name="finance_signed_by" readonly="1"/>
                                     <field name="finance_signed_on" readonly="1"/>
                                     <field name="finance_signature" widget="image" readonly="1" options="{'size': [180, 70]}"/>
-                                </group>
-                                <group string="4. Subcontractor / Vendor (Pihak Kedua)">
-                                    <field name="vendor_signed_name" readonly="1"/>
-                                    <field name="vendor_signed_on" readonly="1"/>
-                                    <field name="vendor_signed_ip" readonly="1"/>
-                                    <field name="vendor_signature" widget="image" readonly="1" options="{'size': [180, 70]}"/>
                                 </group>
                             </group>
                         </page>

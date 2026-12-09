@@ -2484,6 +2484,12 @@ class TestSpkSignatures(TransactionCase):
             'email': 'pm_sig@bpsp.invalid',
             'group_ids': [Command.set([group_user.id, group_spk_creator.id])],
         })
+        cls.gm_user = cls.env['res.users'].create({
+            'name': 'GM Signer',
+            'login': 'gm_sig@bpsp.invalid',
+            'email': 'gm_sig@bpsp.invalid',
+            'group_ids': [Command.set([group_user.id, group_spk_manager.id])],
+        })
         cls.dir_user = cls.env['res.users'].create({
             'name': 'Direktur Signer',
             'login': 'dir_sig@bpsp.invalid',
@@ -2512,6 +2518,7 @@ class TestSpkSignatures(TransactionCase):
             'task_ids': [Command.set([self.task.id])],
             'partner_id': self.partner.id,
             'user_id': self.pm_user.id,
+            'gm_id': self.gm_user.id,
             'director_id': self.dir_user.id,
             'finance_user_id': self.fin_user.id,
             'discipline_id': self.discipline.id,
@@ -2538,11 +2545,10 @@ class TestSpkSignatures(TransactionCase):
         spk.with_user(self.pm_user).action_submit_for_approval()
         self.assertEqual(spk.state, 'pending_approval')
         self.assertEqual(spk.approval_step, 'pm')
-        self.assertFalse(spk.vendor_sign_url)
 
         # Out-of-order signing blocked
         with self.assertRaises(UserError):
-            spk.with_user(self.dir_user)._apply_internal_signature('director', self.sample_sig)
+            spk.with_user(self.gm_user)._apply_internal_signature('gm', self.sample_sig)
 
         # Step 1: PM signs
         wiz1 = self.env['spk.sign.wizard'].with_user(self.pm_user).create({
@@ -2551,54 +2557,59 @@ class TestSpkSignatures(TransactionCase):
             'signature': self.sample_sig,
         })
         wiz1.action_sign_and_approve()
-        self.assertEqual(spk.approval_step, 'director')
+        self.assertEqual(spk.approval_step, 'gm')
         self.assertEqual(spk.pm_signed_by, self.pm_user)
 
-        # Step 2: Director signs (wrong user blocked)
+        # Step 2: GM signs (wrong user blocked)
         with self.assertRaises(UserError):
-            spk.with_user(self.pm_user)._apply_internal_signature('director', self.sample_sig)
-        wiz2 = self.env['spk.sign.wizard'].with_user(self.dir_user).create({
+            spk.with_user(self.pm_user)._apply_internal_signature('gm', self.sample_sig)
+        wiz2 = self.env['spk.sign.wizard'].with_user(self.gm_user).create({
+            'spk_id': spk.id,
+            'approval_step': 'gm',
+            'signature': self.sample_sig,
+        })
+        wiz2.action_sign_and_approve()
+        self.assertEqual(spk.approval_step, 'director')
+        self.assertEqual(spk.gm_signed_by, self.gm_user)
+
+        # Step 3: Director signs
+        wiz3 = self.env['spk.sign.wizard'].with_user(self.dir_user).create({
             'spk_id': spk.id,
             'approval_step': 'director',
             'signature': self.sample_sig,
         })
-        wiz2.action_sign_and_approve()
+        wiz3.action_sign_and_approve()
         self.assertEqual(spk.approval_step, 'finance')
         self.assertEqual(spk.director_signed_by, self.dir_user)
 
-        # Step 3: Finance signs
-        wiz3 = self.env['spk.sign.wizard'].with_user(self.fin_user).create({
+        # Step 4: Finance signs -> auto-confirms SPK
+        wiz4 = self.env['spk.sign.wizard'].with_user(self.fin_user).create({
             'spk_id': spk.id,
             'approval_step': 'finance',
             'signature': self.sample_sig,
         })
-        wiz3.action_sign_and_approve()
-        self.assertEqual(spk.approval_step, 'vendor')
-        self.assertTrue(spk.vendor_sign_url)
-        self.assertIn(f'/spk/sign/{spk.id}?access_token=', spk.vendor_sign_url)
-
-        # Step 4: Vendor signs via token handler -> auto-confirms SPK
-        spk._apply_vendor_signature(self.sample_sig, 'Pak Mandor', ip_addr='127.0.0.1')
+        wiz4.action_sign_and_approve()
         self.assertTrue(spk.is_fully_signed)
         self.assertEqual(spk.approval_step, 'done')
         self.assertEqual(spk.state, 'confirmed')
-        self.assertEqual(spk.vendor_signed_name, 'Pak Mandor')
+        self.assertEqual(spk.finance_signed_by, self.fin_user)
 
-    def test_02_vendor_paper_scan_fallback(self):
+    def test_02_cannot_delete_non_draft_spk(self):
+        draft_spk = self._create_draft_spk()
+        draft_spk.unlink()
+
         spk = self._create_draft_spk()
         spk.with_user(self.pm_user).action_submit_for_approval()
+        with self.assertRaises(UserError):
+            spk.unlink()
+
         spk.with_user(self.pm_user)._apply_internal_signature('pm', self.sample_sig)
+        spk.with_user(self.gm_user)._apply_internal_signature('gm', self.sample_sig)
         spk.with_user(self.dir_user)._apply_internal_signature('director', self.sample_sig)
         spk.with_user(self.fin_user)._apply_internal_signature('finance', self.sample_sig)
-        self.assertEqual(spk.approval_step, 'vendor')
-
-        spk.write({
-            'vendor_signed_scan': self.sample_sig,
-            'vendor_signed_scan_filename': 'signed_spk.png',
-        })
-        spk.with_user(self.dir_user).action_upload_vendor_signed()
-        self.assertTrue(spk.is_fully_signed)
         self.assertEqual(spk.state, 'confirmed')
+        with self.assertRaises(UserError):
+            spk.unlink()
 
     def test_03_create_rfq_from_confirmed_spk_and_rab_limit(self):
         mat = self.env['product.product'].create({'name': 'Batu Bata RFQ SPK', 'type': 'consu', 'is_storable': True})
@@ -2618,6 +2629,7 @@ class TestSpkSignatures(TransactionCase):
             'task_ids': [Command.set([task.id])],
             'partner_id': self.partner.id,
             'user_id': self.pm_user.id,
+            'gm_id': self.gm_user.id,
             'director_id': self.dir_user.id,
             'finance_user_id': self.fin_user.id,
             'discipline_id': self.discipline.id,
@@ -2630,9 +2642,9 @@ class TestSpkSignatures(TransactionCase):
         with self.assertRaises(UserError):
             spk.action_create_rfq()
         spk.with_user(self.pm_user)._apply_internal_signature('pm', self.sample_sig)
+        spk.with_user(self.gm_user)._apply_internal_signature('gm', self.sample_sig)
         spk.with_user(self.dir_user)._apply_internal_signature('director', self.sample_sig)
         spk.with_user(self.fin_user)._apply_internal_signature('finance', self.sample_sig)
-        spk._apply_vendor_signature(self.sample_sig, 'Vendor R1')
         self.assertEqual(spk.state, 'confirmed')
 
         act = spk.action_create_rfq()
@@ -2689,42 +2701,3 @@ class TestSpkSignatures(TransactionCase):
         })
         self.assertEqual(spk.line_ids[0].product_id, svc_multi)
         self.assertEqual(spk.line_ids[1].product_id, svc_multi)
-
-
-@tagged('post_install', '-at_install')
-class TestSpkVendorPortalHttp(HttpCase):
-
-    def test_01_vendor_portal_get_and_post(self):
-        self.env.company.bpsp_require_spk_4_signatures = True
-        project = self.env['project.project'].create({'name': 'Portal Sig Project', 'bpsp_code': 'PSP'})
-        task = self.env['project.task'].create({'name': 'Unit P1', 'project_id': project.id})
-        partner = self.env['res.partner'].create({'name': 'CV Portal Vendor'})
-        discipline = self.env.ref('bpsp_custom.discipline_str')
-        sample_sig = (
-            b'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk'
-            b'+A8AAQUBAScY42YAAAAASUVORK5CYII='
-        )
-        spk = self.env['construction.spk'].create({
-            'project_id': project.id,
-            'task_ids': [Command.set([task.id])],
-            'partner_id': partner.id,
-            'discipline_id': discipline.id,
-            'date_start': '2026-05-01',
-            'date_end': '2026-05-30',
-            'line_ids': [(0, 0, {
-                'discipline_id': discipline.id,
-                'name': 'Pekerjaan Portal P1',
-                'qty': 1.0,
-                'unit_price': 5000000.0,
-            })],
-        })
-        spk.action_submit_for_approval()
-        spk._apply_internal_signature('pm', sample_sig)
-        spk._apply_internal_signature('director', sample_sig)
-        spk._apply_internal_signature('finance', sample_sig)
-        token = spk._portal_ensure_token()
-
-        # Public GET (no login)
-        res = self.url_open(f'/spk/sign/{spk.id}?access_token={token}')
-        self.assertEqual(res.status_code, 200)
-        self.assertIn('Setujui & Tandatangani SPK', res.text)

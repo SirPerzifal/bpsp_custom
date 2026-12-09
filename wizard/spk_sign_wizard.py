@@ -9,8 +9,9 @@ class SpkSignWizard(models.TransientModel):
     approval_step = fields.Selection(
         [
             ('pm', '1. Project Manager'),
-            ('director', '2. Director'),
-            ('finance', '3. Finance Manager'),
+            ('gm', '2. General Manager'),
+            ('director', '3. Director'),
+            ('finance', '4. Finance Manager'),
         ],
         string='Approval Step',
         required=True,
