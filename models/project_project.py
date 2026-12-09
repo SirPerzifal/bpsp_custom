@@ -62,33 +62,25 @@ class ProjectProject(models.Model):
 
     def _ensure_site_location(self):
         Location = self.env['stock.location'].sudo()
-        Warehouse = self.env['stock.warehouse'].sudo()
-        default_wh = self.env.ref('stock.warehouse0', raise_if_not_found=False)
         for project in self:
             if project.site_location_id or not project.name:
                 continue
             company = project.company_id or self.env.company
-            wh = default_wh if (default_wh and default_wh.company_id in (company, False)) else Warehouse.search(
-                [('company_id', 'in', [company.id, False])], limit=1
-            )
-            parent_loc = wh.view_location_id if wh else False
             domain = [
                 ('name', '=', project.name),
                 ('usage', '=', 'internal'),
+                ('location_id', '=', False),
+                ('company_id', 'in', [company.id, False]),
             ]
-            if parent_loc:
-                domain.append(('location_id', '=', parent_loc.id))
             loc = Location.search(domain, limit=1)
             if not loc:
-                loc_vals = {
+                loc = Location.create({
                     'name': project.name,
                     'usage': 'internal',
+                    'location_id': False,
                     'is_site_location': True,
                     'company_id': company.id,
-                }
-                if parent_loc:
-                    loc_vals['location_id'] = parent_loc.id
-                loc = Location.create(loc_vals)
+                })
             elif not loc.is_site_location:
                 loc.is_site_location = True
             project.site_location_id = loc.id

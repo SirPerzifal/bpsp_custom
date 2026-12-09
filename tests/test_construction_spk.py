@@ -2301,6 +2301,7 @@ class TestBpspPurchaseApproval(TransactionCase):
         self.assertTrue(project.site_location_id)
         self.assertEqual(project.site_location_id.name, 'Cluster Permata Test 48')
         self.assertEqual(project.site_location_id.usage, 'internal')
+        self.assertFalse(project.site_location_id.location_id)
         self.assertTrue(project.site_location_id.is_site_location)
 
         task = self.env['project.task'].create({'name': 'Unit 01', 'project_id': project.id})
