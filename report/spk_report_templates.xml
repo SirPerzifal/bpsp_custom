@@ -294,7 +294,7 @@
                     <div class="col-4 text-end">
                         <div class="fw-bold fs-5 text-uppercase">ADDENDUM SPK</div>
                         <div class="fw-bold text-primary"><span t-field="o.name"/></div>
-                        <div>Ref: <strong t-field="o.spk_id.name"/></div>
+                        <div>No. SPK: <strong t-field="o.spk_id.name"/></div>
                         <div>Tanggal: <span t-field="o.date" t-options="{'widget': 'date'}"/></div>
                     </div>
                 </div>
@@ -401,7 +401,7 @@
                     </table>
 
                     <div class="text-end mt-2 text-muted" style="font-size: 9px;">
-                        Printed by <span t-esc="env.user.name"/> / <span t-esc="datetime.datetime.now().strftime('%d-%b-%Y %H:%M:%S')"/>
+                        Dicetak oleh <span t-esc="env.user.name"/> / <span t-esc="datetime.datetime.now().strftime('%d-%b-%Y %H:%M:%S')"/>
                     </div>
                 </div>
             </div>
@@ -430,7 +430,7 @@
                     </div>
                     <div class="col-6 text-end">
                         <h4 class="fw-bold mb-0" style="color: #1b3a4b; letter-spacing: 0.5px;">SURAT PERMINTAAN MATERIAL</h4>
-                        <div class="text-muted" style="font-size: 10px;">MATERIAL REQUISITION SLIP</div>
+                        <div class="text-muted" style="font-size: 10px;">FORMULIR PERMINTAAN MATERIAL</div>
                         <div class="fw-bold mt-1" style="font-size: 13px;" t-field="o.name"/>
                     </div>
                 </div>
@@ -485,8 +485,8 @@
                             <th style="width: 5%;">No</th>
                             <th style="width: 40%;">Deskripsi Material / Produk</th>
                             <th style="width: 10%;">Satuan</th>
-                            <th style="width: 15%;">Qty Rencana</th>
-                            <th style="width: 15%;">Qty Dikirim</th>
+                            <th style="width: 15%;">Jumlah Rencana</th>
+                            <th style="width: 15%;">Jumlah Dikirim</th>
                             <th style="width: 15%;">Sisa di Site</th>
                         </tr>
                     </thead>
@@ -546,7 +546,7 @@
                     </table>
 
                     <div class="text-end mt-2 text-muted" style="font-size: 9px;">
-                        Printed by <span t-esc="env.user.name"/> / <span t-esc="datetime.datetime.now().strftime('%d-%b-%Y %H:%M:%S')"/>
+                        Dicetak oleh <span t-esc="env.user.name"/> / <span t-esc="datetime.datetime.now().strftime('%d-%b-%Y %H:%M:%S')"/>
                     </div>
                 </div>
             </div>

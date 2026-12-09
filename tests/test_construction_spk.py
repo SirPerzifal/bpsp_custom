@@ -1119,7 +1119,7 @@ class TestBpspPurchaseApproval(TransactionCase):
         report_action = self.env.ref('bpsp_custom.action_report_material_requisition')
         html = report_action._render_qweb_html('bpsp_custom.report_material_requisition', spk.ids)[0]
         self.assertIn('SURAT PERMINTAAN MATERIAL', str(html))
-        self.assertIn('MATERIAL REQUISITION SLIP', str(html))
+        self.assertIn('FORMULIR PERMINTAAN MATERIAL', str(html))
         self.assertIn(spk.name, str(html))
         self.assertIn('Blok', str(html))
         self.assertIn('F', str(html))
