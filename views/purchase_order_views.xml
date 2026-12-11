@@ -14,13 +14,19 @@
                         groups="bpsp_custom.group_rfq_manager"
                         invisible="state not in ('draft', 'sent') or not bpsp_require_rfq_for_po"
                         data-hotkey="q"/>
-                <button name="button_approve"
+                <button name="action_open_po_sign_wizard"
                         type="object"
-                        string="Approve PO (Admin Project)"
+                        string="Sign &amp; Approve PO (Admin Project)"
                         class="oe_highlight"
                         groups="bpsp_custom.group_admin_project"
                         invisible="state != 'to approve' or not bpsp_require_rfq_for_po"
                         data-hotkey="z"/>
+                <button name="action_open_po_sign_wizard"
+                        type="object"
+                        string="Sign PO (Disetujui oleh)"
+                        class="btn-secondary"
+                        groups="bpsp_custom.group_admin_project,purchase.group_purchase_manager"
+                        invisible="state != 'purchase' or bpsp_po_signature"/>
             </xpath>
 
             <!-- When 2-step approval is active, hide direct confirm from draft/sent -->
@@ -36,6 +42,12 @@
                 <attribute name="invisible">state != 'to approve' or bpsp_require_rfq_for_po</attribute>
             </xpath>
 
+            <!-- Only Administrators can cancel an already-confirmed PO -->
+            <xpath expr="//header/button[@name='button_cancel']" position="replace">
+                <button name="button_cancel" invisible="state not in ('draft', 'to approve', 'sent', 'purchase') or locked" string="Cancel" type="object" data-hotkey="x" groups="base.group_system"/>
+                <button name="button_cancel" invisible="state not in ('draft', 'to approve', 'sent') or locked" string="Cancel" type="object" data-hotkey="x" groups="!base.group_system"/>
+            </xpath>
+
             <!-- Show 'to approve' in statusbar -->
             <xpath expr="//header/field[@name='state']" position="attributes">
                 <attribute name="statusbar_visible">draft,sent,to approve,purchase</attribute>
@@ -43,7 +55,7 @@
 
             <xpath expr="//field[@name='partner_ref']" position="after">
                 <field name="project_id" options="{'no_create': True}" placeholder="Select Project (e.g. Aster Tropika)"/>
-                <field name="spk_id" domain="[('project_id', '=', project_id)]" options="{'no_create': True}" invisible="not project_id and not spk_id"/>
+                <field name="spk_id" domain="project_id and [('project_id', '=', project_id)] or []" options="{'no_create': True}" placeholder="Select SPK (optional)"/>
                 <field name="bpsp_receiver_info" placeholder="Receiver name / phone on site"/>
                 <field name="bpsp_receipt_status" widget="badge"
                        decoration-success="bpsp_receipt_status == 'arrived'"
@@ -57,16 +69,19 @@
             </xpath>
 
             <xpath expr="//page[@name='purchase_delivery_invoice']/group" position="after">
-                <group string="BPSP Approval History" invisible="not bpsp_require_rfq_for_po">
-                    <group string="Step 1: RFQ Approval">
+                <group string="BPSP Approval History" invisible="not bpsp_require_rfq_for_po and not bpsp_po_signature">
+                    <group string="Step 1: RFQ Approval" invisible="not bpsp_require_rfq_for_po">
                         <field name="bpsp_rfq_approved" readonly="1"/>
                         <field name="bpsp_rfq_approved_by" readonly="1"/>
                         <field name="bpsp_rfq_approved_date" readonly="1"/>
                     </group>
-                    <group string="Step 2: PO Approval">
+                    <group string="Step 2: PO Approval &amp; Signature">
                         <field name="bpsp_po_approved" readonly="1"/>
                         <field name="bpsp_po_approved_by" readonly="1"/>
                         <field name="bpsp_po_approved_date" readonly="1"/>
+                        <field name="bpsp_po_signed_by" readonly="1"/>
+                        <field name="bpsp_po_signed_date" readonly="1"/>
+                        <field name="bpsp_po_signature" widget="image" readonly="1"/>
                     </group>
                 </group>
             </xpath>
@@ -177,4 +192,24 @@
               parent="purchase.menu_procurement_management"
               action="action_purchase_order_line_by_product"
               sequence="10"/>
+
+    <record id="view_po_sign_wizard_form" model="ir.ui.view">
+        <field name="name">po.sign.wizard.form</field>
+        <field name="model">po.sign.wizard</field>
+        <field name="arch" type="xml">
+            <form string="Sign &amp; Approve Purchase Order">
+                <group>
+                    <field name="order_id"/>
+                    <field name="signer_name"/>
+                </group>
+                <group string="Signature (Draw or Upload)">
+                    <field name="signature" widget="signature" nolabel="1" colspan="2"/>
+                </group>
+                <footer>
+                    <button name="action_sign_and_approve" string="Sign &amp; Approve" type="object" class="btn-primary"/>
+                    <button string="Cancel" class="btn-secondary" special="cancel"/>
+                </footer>
+            </form>
+        </field>
+    </record>
 </odoo>

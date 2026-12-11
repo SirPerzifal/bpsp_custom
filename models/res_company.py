@@ -408,3 +408,17 @@ class ResCompany(models.Model):
                 'purchase_ok': False,
                 'categ_id': categ.id if categ else self.env.ref('product.product_category_all').id,
             })
+
+    @api.model
+    def _bpsp_hide_unused_menus(self):
+        """Archive unused app/menus: Link Tracker, Planning, Shop Floor, Email Marketing, Barcode."""
+        target_names = ['Link Tracker', 'Planning', 'Shop Floor', 'Email Marketing', 'Barcode']
+        menus = self.env['ir.ui.menu'].sudo().with_context(active_test=False).search([
+            ('name', 'in', target_names),
+            ('active', '=', True),
+        ])
+        link_root = self.env.ref('utm.menu_link_tracker_root', raise_if_not_found=False)
+        if link_root and link_root.active:
+            menus |= link_root
+        if menus:
+            menus.write({'active': False})

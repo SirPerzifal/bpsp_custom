@@ -1,40 +1,70 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
     <template id="report_purchaseorder_document_bpsp" inherit_id="purchase.report_purchaseorder_document">
-        <xpath expr="//t[@t-set='layout_document_title']" position="replace">
-            <t t-set="layout_document_title">
-                <t t-if="o.state in ['draft', 'sent', 'to approve']">Permintaan Penawaran Harga (RFQ) #<span t-field="o.name"/></t>
-                <t t-else="">Surat Pesanan Pembelian (PO) #<span t-field="o.name"/></t>
-            </t>
+        <xpath expr="//div[@class='page']" position="before">
+            <t t-set="address"/>
+            <t t-set="information_block"/>
         </xpath>
 
-        <xpath expr="//div[@id='informations']" position="replace">
-            <div id="informations" class="row mb-4">
+        <xpath expr="//t[@t-set='layout_document_title']" position="replace">
+            <t t-set="layout_document_title"/>
+        </xpath>
+
+        <xpath expr="//div[@class='page']/div[@class='oe_structure']" position="after">
+            <style>
+                .bpsp_po_page, .bpsp_po_page td, .bpsp_po_page div, .bpsp_po_page span, .bpsp_po_page p {
+                    font-family: Arial, Helvetica, sans-serif;
+                    font-weight: 400;
+                }
+                .bpsp_po_page strong, .bpsp_po_page th, .bpsp_po_page .fw-bold {
+                    font-weight: 700 !important;
+                }
+            </style>
+            <div class="bpsp_po_page">
+            <hr class="mt-0 mb-3" style="border-top: 1px solid #333;"/>
+            <div class="row mb-3">
                 <div class="col-6">
-                    <strong class="d-block">Alamat Pengiriman:</strong>
+                    <div><strong>Alamat Pengiriman:</strong></div>
                     <div t-if="o.dest_address_id">
                         <div t-field="o.dest_address_id"
                              t-options="{'widget': 'contact', 'fields': ['address', 'name', 'phone'], 'no_marker': True}"/>
                     </div>
-                    <div t-else="">
+                    <div t-elif="o.picking_type_id.warehouse_id.partner_id">
                         <div t-field="o.picking_type_id.warehouse_id.partner_id"
                              t-options="{'widget': 'contact', 'fields': ['address', 'name', 'phone'], 'no_marker': True}"/>
                     </div>
                 </div>
                 <div class="col-6">
-                    <strong class="d-block">Pemasok (Vendor):</strong>
+                    <div><strong>Pemasok (Vendor):</strong></div>
                     <div t-field="o.partner_id"
                          t-options="{'widget': 'contact', 'fields': ['address', 'name', 'phone'], 'no_marker': True}"/>
-                    <div class="mt-2">
-                        <strong>Nomor Referensi:</strong>
-                        <span t-field="o.name"/>
-                    </div>
-                    <div>
-                        <strong>Tanggal Pesanan:</strong>
-                        <span t-if="o.date_approve" t-field="o.date_approve"/>
-                        <span t-else="" t-field="o.date_order"/>
+                    <div t-if="o.payment_term_id" class="mt-2">
+                        <strong t-esc="'Termin Pembayaran: '"/><span t-esc="o.payment_term_id.name"/>
                     </div>
                 </div>
+            </div>
+            <h3 class="mt-2 mb-3" style="font-family: Arial, Helvetica, sans-serif; font-weight: 400;">
+                <t t-if="o.state in ['draft', 'sent', 'to approve']">Permintaan Penawaran Harga (RFQ) #<t t-esc="o.name"/></t>
+                <t t-else="">Surat Pesanan Pembelian (PO) #<t t-esc="o.name"/></t>
+            </h3>
+            </div>
+        </xpath>
+
+        <xpath expr="//div[@id='informations']" position="replace">
+            <div id="informations" class="row mb-3 bpsp_po_page">
+                <div class="col-4">
+                    <div><strong>Nomor Referensi:</strong></div>
+                    <div><t t-esc="o.name"/></div>
+                </div>
+                <div class="col-4">
+                    <div><strong>Tanggal Pesanan:</strong></div>
+                    <div t-if="o.date_approve" t-field="o.date_approve"/>
+                    <div t-else="" t-field="o.date_order"/>
+                </div>
+            </div>
+            <div t-if="o.spk_id" class="mb-3 bpsp_po_page">
+                <div><strong t-esc="'SPK: '"/><span t-esc="o.spk_id.name"/></div>
+                <div t-if="o.project_id"><strong t-esc="'Proyek: '"/><span t-esc="o.project_id.name"/></div>
             </div>
         </xpath>
 
@@ -65,27 +95,57 @@
             </td>
         </xpath>
 
+        <xpath expr="//div[@id='total']" position="replace">
+            <div id="total" class="row justify-content-end mt-n3">
+                <div class="col-4">
+                    <table class="o_total_table table table-borderless">
+                        <tr class="border-black o_subtotal">
+                            <td><strong>Subtotal</strong></td>
+                            <td class="text-end">
+                                <span t-field="o.amount_untaxed" t-options="{'widget': 'monetary', 'display_currency': o.currency_id}"/>
+                            </td>
+                        </tr>
+                        <tr>
+                            <td>Pajak</td>
+                            <td class="text-end">
+                                <span t-field="o.amount_tax" t-options="{'widget': 'monetary', 'display_currency': o.currency_id}"/>
+                            </td>
+                        </tr>
+                        <tr class="border-black o_total">
+                            <td><strong>Total</strong></td>
+                            <td class="text-end">
+                                <strong t-field="o.amount_total" t-options="{'widget': 'monetary', 'display_currency': o.currency_id}"/>
+                            </td>
+                        </tr>
+                    </table>
+                </div>
+            </div>
+        </xpath>
+
+        <xpath expr="//strong[contains(., 'Payment Terms:')]" position="replace"/>
+        <xpath expr="//span[@t-field='o.payment_term_id']" position="replace"/>
+
         <xpath expr="//p[@t-field='o.note']" position="after">
-            <div t-if="o.bpsp_receiver_info" class="mt-2">
-                <strong>Penerima:</strong>
-                <span t-field="o.bpsp_receiver_info"/>
+            <div t-if="o.bpsp_receiver_info" class="mt-2" style="font-family: Arial, Helvetica, sans-serif; font-weight: 400;">
+                <strong t-esc="'Penerima: '"/><span t-field="o.bpsp_receiver_info"/>
             </div>
-            <div class="row mt-5 text-center">
-                <div class="col-6">
-                    <div>Disiapkan oleh,</div>
-                    <div style="height: 60px;"/>
-                    <div class="fw-bold" t-field="o.user_id"/>
-                </div>
-                <div class="col-6">
+            <div class="row mt-4 bpsp_po_page" style="page-break-inside: avoid !important; break-inside: avoid !important;">
+                <div class="col-6"/>
+                <div class="col-6 text-center">
                     <div>Disetujui oleh,</div>
-                    <div style="height: 60px;"/>
-                    <div>________________</div>
+                    <div style="height: 60px; display: flex; align-items: center; justify-content: center;">
+                        <img t-if="o.bpsp_po_signature" t-att-src="image_data_uri(o.bpsp_po_signature)" style="max-height: 55px; max-width: 160px;"/>
+                    </div>
+                    <div>
+                        <t t-if="o.bpsp_po_signed_by" t-esc="o.bpsp_po_signed_by.name"/>
+                        <t t-elif="o.bpsp_po_approved_by" t-esc="o.bpsp_po_approved_by.name"/>
+                        <t t-else="">________________</t>
+                    </div>
                 </div>
             </div>
-            <div class="text-end mt-3 text-muted">
-                Dicetak oleh <span t-esc="env.user.name"/> /
-                <span t-esc="datetime.datetime.now().strftime('%d-%b-%Y %H:%M:%S')"/>
-            </div>
+        </xpath>
+        <xpath expr="//div[hasclass('page')]" position="attributes">
+            <attribute name="class" add="bpsp_po_page" separator=" "/>
         </xpath>
     </template>
 </odoo>

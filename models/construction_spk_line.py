@@ -23,6 +23,8 @@ class ConstructionSPKLine(models.Model):
         readonly=False,
     )
     name = fields.Text(string='Work Description', required=True)
+    is_subitem = fields.Boolean(string='Sub-item', default=False)
+    unit_qty = fields.Float(string='Jumlah Unit', digits=(16, 2), default=0.0)
     uom_id = fields.Many2one('uom.uom', string='UoM')
     qty = fields.Float(string='Volume / Qty', digits='Product Unit')
     price_upah = fields.Monetary(string='Labor Price')
@@ -98,10 +100,12 @@ class ConstructionSPKLine(models.Model):
             if breakdown:
                 line.unit_price = breakdown
 
-    @api.depends('qty', 'unit_price', 'price_upah', 'price_bahan', 'price_alat')
+    @api.depends('unit_qty', 'qty', 'unit_price', 'price_upah', 'price_bahan', 'price_alat')
     def _compute_subtotal(self):
         for line in self:
-            effective_qty = line.qty if line.qty else (1.0 if (line.unit_price or line.price_upah or line.price_bahan or line.price_alat) else 0.0)
+            unit_mult = line.unit_qty if line.unit_qty > 0 else 1.0
+            vol_qty = line.qty if line.qty else (1.0 if (line.unit_price or line.price_upah or line.price_bahan or line.price_alat) else 0.0)
+            effective_qty = unit_mult * vol_qty
             line.subtotal_upah = effective_qty * line.price_upah
             line.subtotal_bahan = effective_qty * line.price_bahan
             line.subtotal_alat = effective_qty * line.price_alat

@@ -1,72 +1,69 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
     <template id="report_spk_agreement_document">
-        <div class="article" t-att-data-oe-model="o._name" t-att-data-oe-id="o.id">
-            <div class="page" style="font-size: 10.5px; line-height: 1.35; color: #222; font-family: Arial, Helvetica, sans-serif;">
-                <div class="row mb-2">
-                    <div class="col-8">
-                        <img t-if="o.company_id.logo" t-att-src="image_data_uri(o.company_id.logo)" style="max-height: 55px;"/>
-                        <div class="fw-bold" t-field="o.company_id.name"/>
-                        <div t-field="o.company_id.partner_id" t-options="{'widget': 'contact', 'fields': ['address', 'phone'], 'no_marker': True}"/>
-                    </div>
-                    <div class="col-4 text-end">
-                        <div class="fw-bold fs-5">Surat Perintah Kerja</div>
-                        <div class="fw-bold">SPK No <span t-field="o.name"/></div>
-                    </div>
+        <t t-call="web.external_layout">
+            <t t-set="layout_document_title"/>
+            <div class="page" style="font-size: 10.5px; line-height: 1.35; color: #000; font-family: Arial, Helvetica, sans-serif; font-weight: 400;">
+                <hr class="mt-0 mb-2" style="border-top: 2px solid #000; opacity: 1;"/>
+                <div class="text-center mb-2">
+                    <div class="fw-bold" style="font-size: 14px;">Surat Perintah Kerja</div>
+                    <div class="fw-bold" style="font-size: 12px;">SPK No <span t-field="o.name"/></div>
                 </div>
 
-                <p class="mb-1">Yang bertanda tangan dibawah ini :</p>
-                <table class="table table-borderless table-sm w-100 mb-1">
+                <p class="mb-1">Yang Bertandatangan Dibawah Ini:</p>
+                <table class="table table-borderless table-sm w-100 mb-1" style="margin-bottom: 4px;">
                     <tr>
-                        <td style="width: 25%;">Nama</td>
-                        <td style="width: 5%;">:</td>
-                        <td><span t-field="o.user_id.name"/></td>
+                        <td style="width: 22%; padding: 1px 0;">Nama</td>
+                        <td style="width: 3%; padding: 1px 0;">:</td>
+                        <td style="padding: 1px 0;"><span t-field="o.user_id.name"/></td>
                     </tr>
                     <tr>
-                        <td>Jabatan</td>
-                        <td>:</td>
-                        <td><span t-field="o.user_job_title"/></td>
+                        <td style="padding: 1px 0;">Jabatan</td>
+                        <td style="padding: 1px 0;">:</td>
+                        <td style="padding: 1px 0;"><span t-field="o.user_job_title"/></td>
                     </tr>
                     <tr>
-                        <td>Alamat</td>
-                        <td>:</td>
-                        <td><span t-field="o.company_id.partner_id" t-options="{'widget': 'contact', 'fields': ['address'], 'no_marker': True}"/></td>
+                        <td style="padding: 1px 0;">Alamat</td>
+                        <td style="padding: 1px 0;">:</td>
+                        <td style="padding: 1px 0;"><span t-field="o.company_id.partner_id" t-options="{'widget': 'contact', 'fields': ['address'], 'no_marker': True}"/></td>
                     </tr>
                 </table>
                 <p class="mb-1">
                     Dalam hal ini bertindak selaku kuasa dari dan oleh karena itu, untuk dan atas nama serta sah
-                    mewakili <strong t-field="o.company_id.name"/> yang berkedudukan di Kota Batam.
-                    Selanjutnya disebut <strong>PIHAK PERTAMA</strong>.
+                    mewakili <span t-field="o.company_id.name"/> yang berkedudukan di kota Batam,
+                    Selanjutnya disebut <strong>PIHAK PERTAMA.</strong>
                 </p>
-                <p class="mb-1">Maka berdasarkan persetujuan bersama, dengan ini diperintahkan kepada :</p>
-                <table class="table table-borderless table-sm w-100 mb-1">
+                <p class="mb-1">Maka Berdasarkan Persetujuan Bersama, dengan ini diperintahkan kepada :</p>
+                <table class="table table-borderless table-sm w-100 mb-1" style="margin-bottom: 4px;">
                     <tr>
-                        <td style="width: 25%;">Penanggung Jawab</td>
-                        <td style="width: 5%;">:</td>
-                        <td><span t-field="o.partner_contact"/> / <span t-field="o.partner_id.name"/></td>
+                        <td style="width: 22%; padding: 1px 0;">Penanggung Jawab</td>
+                        <td style="width: 3%; padding: 1px 0;">:</td>
+                        <td style="padding: 1px 0;"><span t-field="o.partner_contact"/> &#8211; <span t-field="o.partner_id.name"/></td>
                     </tr>
                     <tr>
-                        <td>Telepon</td>
-                        <td>:</td>
-                        <td><span t-field="o.partner_phone"/></td>
+                        <td style="padding: 1px 0;">Telepon</td>
+                        <td style="padding: 1px 0;">:</td>
+                        <td style="padding: 1px 0;"><span t-field="o.partner_phone"/></td>
                     </tr>
                 </table>
-                <p class="mb-1">Selanjutnya disebut <strong>PIHAK KEDUA</strong>.</p>
+                <p class="mb-1">Selanjutnya disebut <strong>PIHAK KEDUA.</strong></p>
                 <p class="mb-1">
-                    PIHAK PERTAMA memberikan Surat Perintah Kerja (SPK) kepada PIHAK KEDUA dengan ketentuan dan
-                    syarat-syarat sebagai berikut :
+                    <strong>PIHAK PERTAMA</strong> memberikan Surat Perintah Kerja (SPK) Kepada <strong>PIHAK KEDUA</strong> dengan ketentuan dan
+                    syarat-syarat sebagai berikut:
                 </p>
 
                 <table class="table table-borderless table-sm w-100 mb-2">
                     <tr>
-                        <td style="width: 25%;">Nama Pekerjaan</td>
-                        <td style="width: 5%;">:</td>
-                        <td><span t-field="o.job_name"/></td>
+                        <td style="width: 2%; padding: 1px 0;">&#8226;</td>
+                        <td style="width: 22%; padding: 1px 0;">Nama Pekerjaan</td>
+                        <td style="width: 3%; padding: 1px 0;">:</td>
+                        <td style="padding: 1px 0;"><span t-field="o.job_name"/></td>
                     </tr>
                     <tr>
-                        <td>Volume Pekerjaan</td>
-                        <td>:</td>
-                        <td>
+                        <td style="padding: 1px 0;">&#8226;</td>
+                        <td style="padding: 1px 0;">Volume Pekerjaan</td>
+                        <td style="padding: 3px 0;">:</td>
+                        <td style="padding: 1px 0;">
                             <t t-if="o.work_volume">
                                 <span t-field="o.work_volume"/>
                                 <span t-field="o.work_uom_id"/>
@@ -77,207 +74,242 @@
                         </td>
                     </tr>
                     <tr>
-                        <td>Lokasi</td>
-                        <td>:</td>
-                        <td><span t-field="o.location_name"/></td>
-                    </tr>
-                    <tr>
-                        <td>Jenis Kontrak</td>
-                        <td>:</td>
-                        <td><span t-field="o.contract_type"/></td>
-                    </tr>
-                    <tr>
-                        <td>Nilai Borongan</td>
-                        <td>:</td>
-                        <td class="fw-bold">
+                        <td style="padding: 1px 0;">&#8226;</td>
+                        <td style="padding: 1px 0;">Nilai Borongan</td>
+                        <td style="padding: 1px 0;">:</td>
+                        <td class="fw-bold" style="padding: 1px 0;">
                             <span t-field="o.grand_total" t-options="{'widget': 'monetary', 'display_currency': o.currency_id}"/>
                         </td>
                     </tr>
                     <tr>
-                        <td>Terbilang</td>
-                        <td>:</td>
-                        <td class="fw-bold fst-italic"><span t-field="o.amount_words"/></td>
+                        <td style="padding: 1px 0;">&#8226;</td>
+                        <td style="padding: 1px 0;">Terbilang</td>
+                        <td style="padding: 1px 0;">:</td>
+                        <td class="fw-bold fst-italic" style="padding: 1px 0;"><span t-field="o.amount_words"/></td>
                     </tr>
                     <tr>
-                        <td>Status Pajak</td>
-                        <td>:</td>
-                        <td><span t-field="o.tax_status"/></td>
+                        <td style="padding: 1px 0;">&#8226;</td>
+                        <td style="padding: 1px 0;">Status Pajak</td>
+                        <td style="padding: 1px 0;">:</td>
+                        <td style="padding: 1px 0;"><span t-field="o.tax_status"/></td>
                     </tr>
                     <tr>
-                        <td>Waktu Pelaksanaan</td>
-                        <td>:</td>
-                        <td>
-                            <span t-field="o.date_start"/> - <span t-field="o.date_end"/>
+                        <td style="padding: 1px 0;">&#8226;</td>
+                        <td style="padding: 1px 0;">Waktu Pelaksanaan</td>
+                        <td style="padding: 1px 0;">:</td>
+                        <td style="padding: 1px 0;">
+                            <t t-esc="o._format_date_id(o.date_start)"/> &#8211; <t t-esc="o._format_date_id(o.date_end)"/>
                         </td>
                     </tr>
                     <tr>
-                        <td>Cara Pembayaran</td>
-                        <td>:</td>
-                        <td><span t-field="o.payment_term_text"/></td>
+                        <td style="padding: 1px 0;">&#8226;</td>
+                        <td style="padding: 1px 0;">Cara Bayar</td>
+                        <td style="padding: 1px 0;">:</td>
+                        <td style="padding: 1px 0;"><span t-field="o.payment_term_text"/></td>
                     </tr>
                     <tr>
-                        <td valign="top">Ketentuan lainnya</td>
-                        <td valign="top">:</td>
-                        <td><span t-field="o.other_terms" t-options="{'widget': 'text'}"/></td>
+                        <td valign="top" style="padding: 1px 0;">&#8226;</td>
+                        <td valign="top" style="padding: 1px 0;">Ketentuan Lainnya</td>
+                        <td valign="top" style="padding: 1px 0;">:</td>
+                        <td style="padding: 1px 0;"><span t-field="o.other_terms" t-options="{'widget': 'text'}"/></td>
                     </tr>
                 </table>
 
                 <div style="page-break-inside: avoid !important; break-inside: avoid !important;">
                     <p class="mb-1">
-                        Demikian Surat Perintah Kerja (SPK) ini dibuat dan ditandatangani oleh Kedua Belah Pihak untuk dapat
+                        Demikian Surat Perintah Kerja (SPK) ini dibuat dan ditandatangani oleh kedua belah pihak untuk dapat
                         dilaksanakan dengan baik dan dipergunakan sebagaimana mestinya.
                     </p>
-                    <p class="mb-2">
-                        Batam, <span t-field="o.date_issued"/>
+                    <p class="mb-1">
+                        Batam, <t t-esc="o._format_date_id(o.date_issued)"/>
                     </p>
 
-                    <table class="table table-borderless w-100 mt-2" style="page-break-inside: avoid !important; break-inside: avoid !important; margin-bottom: 0;">
+                    <t t-set="steps" t-value="o._get_approval_steps()"/>
+                    <t t-set="col_width" t-value="round(100.0 / (len(steps) + 1), 1)"/>
+                    <t t-set="td_style" t-value="'width: ' + str(col_width) + '%; vertical-align: top; border: none; padding: 2px;'"/>
+                    <table class="table table-borderless w-100 mt-1" style="page-break-inside: avoid !important; break-inside: avoid !important; margin-bottom: 0;">
+                        <tr style="page-break-inside: avoid !important;">
+                            <td t-att-colspan="len(steps)" style="border: none; padding: 1px 2px;">
+                                <div class="fw-bold">Pihak Pertama</div>
+                                <div><span t-field="o.company_id.name"/></div>
+                            </td>
+                            <td class="text-center" style="border: none; padding: 1px 2px;">
+                                <div class="fw-bold">Pihak Kedua</div>
+                                <div><span t-field="o.partner_id.name"/></div>
+                            </td>
+                        </tr>
                         <tr class="text-center" style="page-break-inside: avoid !important;">
-                            <td style="width: 20%; vertical-align: top; border: none; padding: 2px;">
+                            <td t-if="'pm' in steps" t-att-style="td_style">
                                 <div>Dibuat oleh,</div>
                                 <div style="height: 45px; display: flex; align-items: center; justify-content: center;">
                                     <img t-if="o.pm_signature" t-att-src="image_data_uri(o.pm_signature)" style="max-height: 42px; max-width: 100px;"/>
                                 </div>
-                                <div class="fw-bold"><span t-field="o.user_id.name"/></div>
+                                <div><span t-field="o.user_id.name"/></div>
                                 <div><span t-field="o.user_job_title"/></div>
-                                <div>Pihak Pertama</div>
                             </td>
-                            <td style="width: 20%; vertical-align: top; border: none; padding: 2px;">
+                            <td t-if="'gm' in steps" t-att-style="td_style">
                                 <div>Diperiksa oleh,</div>
                                 <div style="height: 45px; display: flex; align-items: center; justify-content: center;">
                                     <img t-if="o.gm_signature" t-att-src="image_data_uri(o.gm_signature)" style="max-height: 42px; max-width: 100px;"/>
                                 </div>
-                                <div class="fw-bold"><span t-field="o.gm_id.name"/></div>
+                                <div><span t-field="o.gm_id.name"/></div>
                                 <div>General Manager</div>
                             </td>
-                            <td style="width: 20%; vertical-align: top; border: none; padding: 2px;">
+                            <td t-if="'director' in steps" t-att-style="td_style">
                                 <div>Disetujui,</div>
                                 <div style="height: 45px; display: flex; align-items: center; justify-content: center;">
                                     <img t-if="o.director_signature" t-att-src="image_data_uri(o.director_signature)" style="max-height: 42px; max-width: 100px;"/>
                                 </div>
-                                <div class="fw-bold"><span t-field="o.director_id.name"/></div>
+                                <div><span t-field="o.director_id.name"/></div>
                                 <div>Direktur</div>
                             </td>
-                            <td style="width: 20%; vertical-align: top; border: none; padding: 2px;">
+                            <td t-if="'finance' in steps" t-att-style="td_style">
                                 <div>Diketahui,</div>
                                 <div style="height: 45px; display: flex; align-items: center; justify-content: center;">
                                     <img t-if="o.finance_signature" t-att-src="image_data_uri(o.finance_signature)" style="max-height: 42px; max-width: 100px;"/>
                                 </div>
-                                <div class="fw-bold"><span t-field="o.finance_user_id.name"/></div>
+                                <div><span t-field="o.finance_user_id.name"/></div>
                                 <div>Finance Manager</div>
                             </td>
-                            <td style="width: 20%; vertical-align: top; border: none; padding: 2px;">
-                                <div>Disetujui,</div>
+                            <td t-att-style="td_style">
+                                <div>Disetujui</div>
                                 <div style="height: 45px;"/>
-                                <div class="fw-bold"><span t-field="o.partner_contact"/></div>
-                                <div>Kontraktor</div>
-                                <div>Pihak Kedua</div>
+                                <div><span t-field="o.partner_contact"/></div>
+                                <div>Pemborong</div>
                             </td>
                         </tr>
                     </table>
 
                     <div class="mt-2 fst-italic" style="font-size: 9.5px;">
                         <div t-field="o.attachment_note"/>
-                        <div>Catatan: SPK, Lampiran, dan RAB adalah satu kesatuan yang tidak dapat dilihat secara terpisah.</div>
-                    </div>
-                    <div class="text-end mt-1 text-muted" style="font-size: 8.5px;">
-                        Dicetak oleh <span t-esc="env.user.name"/> / <span t-esc="datetime.datetime.now().strftime('%d-%b-%Y %H:%M:%S')"/>
+                        <div>Catatan : SPK, Lampiran dan RAB adalah satu kesatuan yang tidak bisa dilihat secara terpisah</div>
                     </div>
                 </div>
             </div>
-        </div>
+        </t>
     </template>
 
     <template id="report_spk_agreement">
         <t t-call="web.html_container">
             <t t-foreach="docs" t-as="o">
                 <t t-call="bpsp_custom.report_spk_agreement_document"/>
+                <div style="page-break-before: always;"/>
+                <t t-call="bpsp_custom.report_spk_rab_document"/>
             </t>
         </t>
     </template>
 
     <template id="report_spk_rab_document">
-        <div class="article" t-att-data-oe-model="o._name" t-att-data-oe-id="o.id">
-            <div class="page" style="font-size: 10px; color: #222; font-family: Arial, Helvetica, sans-serif;">
-                <div class="row mb-2">
-                    <div class="col-8">
-                        <img t-if="o.company_id.logo" t-att-src="image_data_uri(o.company_id.logo)" style="max-height: 60px;"/>
-                        <div class="fw-bold" t-field="o.company_id.name"/>
-                        <div t-field="o.company_id.partner_id" t-options="{'widget': 'contact', 'fields': ['address', 'phone'], 'no_marker': True}"/>
-                    </div>
-                    <div class="col-4 text-end">
-                        <div class="fw-bold">Lampiran RAB</div>
-                        <div t-field="o.job_name"/>
-                        <div>SPK No <span t-field="o.name"/></div>
-                    </div>
+        <t t-call="web.external_layout">
+            <t t-set="layout_document_title"/>
+            <div class="page" style="font-size: 10px; color: #000; font-family: Arial, Helvetica, sans-serif; font-weight: 400;">
+                <hr class="mt-0 mb-2" style="border-top: 2px solid #000; opacity: 1;"/>
+                <div t-if="o.work_notes" class="mb-3">
+                    <div>Catatan:</div>
+                    <div t-field="o.work_notes" t-options="{'widget': 'text'}"/>
                 </div>
+                <div class="text-center mb-2">
+                    <div class="fw-bold" style="font-size: 11px;">Lampiran RAB <span t-field="o.job_name"/></div>
+                    <div class="fw-bold" style="font-size: 11px;">SPK No <span t-field="o.name"/></div>
+                </div>
+
+                <t t-set="has_bahan" t-value="any(l.price_bahan or l.subtotal_bahan for l in o.line_ids)"/>
+                <t t-set="has_alat" t-value="any(l.price_alat or l.subtotal_alat for l in o.line_ids)"/>
+                <t t-set="show_full_breakdown" t-value="has_bahan or has_alat"/>
+                <t t-set="has_notes" t-value="any(l.notes for l in o.line_ids)"/>
 
                 <table class="table table-sm table-bordered">
                     <thead>
                         <tr class="text-center">
-                            <th rowspan="2">No</th>
-                            <th rowspan="2">Item Pekerjaan</th>
-                            <th rowspan="2">Keterangan</th>
-                            <th rowspan="2">Volume</th>
-                            <th rowspan="2">Sat</th>
-                            <th colspan="4">Harga Satuan</th>
-                            <th colspan="4">Jumlah Total</th>
+                            <th rowspan="2" style="vertical-align: middle;">No</th>
+                            <th rowspan="2" style="vertical-align: middle;">Item Pekerjaan</th>
+                            <th t-if="has_notes" rowspan="2" style="vertical-align: middle;">Keterangan</th>
+                            <th rowspan="2" style="vertical-align: middle;">Jumlah<br/>Unit</th>
+                            <th rowspan="2" style="vertical-align: middle;">Volume</th>
+                            <th rowspan="2" style="vertical-align: middle;">Sat</th>
+                            <th t-if="show_full_breakdown" colspan="4">Harga Satuan</th>
+                            <th t-else="">Harga Satuan</th>
+                            <th t-if="show_full_breakdown" colspan="4">Jumlah Total</th>
+                            <th t-else="">Jumlah Total</th>
                         </tr>
                         <tr class="text-center">
-                            <th>Upah</th>
-                            <th>Bahan</th>
-                            <th>Alat</th>
-                            <th>Total</th>
-                            <th>Upah</th>
-                            <th>Bahan</th>
-                            <th>Alat</th>
-                            <th>Total</th>
+                            <t t-if="show_full_breakdown">
+                                <th>Upah</th>
+                                <th>Bahan</th>
+                                <th>Alat</th>
+                                <th>Total</th>
+                                <th>Upah</th>
+                                <th>Bahan</th>
+                                <th>Alat</th>
+                                <th>Total</th>
+                            </t>
+                            <t t-else="">
+                                <th>Upah</th>
+                                <th>Upah</th>
+                            </t>
                         </tr>
                     </thead>
                     <tbody>
                         <t t-set="i" t-value="0"/>
                         <t t-foreach="o.line_ids" t-as="line">
-                            <t t-set="i" t-value="i + 1"/>
+                            <t t-if="not line.is_subitem" t-set="i" t-value="i + 1"/>
                             <tr>
-                                <td class="text-center"><t t-esc="i"/></td>
-                                <td><span t-field="line.name"/></td>
-                                <td><span t-field="line.notes"/></td>
-                                <td class="text-end"><span t-field="line.qty"/></td>
+                                <td class="text-center">
+                                    <t t-if="not line.is_subitem" t-esc="i"/>
+                                </td>
+                                <td t-att-style="'padding-left: 16px;' if line.is_subitem else ''"><span t-field="line.name"/></td>
+                                <td t-if="has_notes"><span t-field="line.notes"/></td>
+                                <td class="text-center">
+                                    <t t-if="line.unit_qty and line.unit_qty &gt; 0" t-esc="int(line.unit_qty) if line.unit_qty == int(line.unit_qty) else line.unit_qty"/>
+                                </td>
+                                <td class="text-end"><t t-esc="int(line.qty) if line.qty == int(line.qty) else line.qty"/></td>
                                 <td class="text-center"><span t-field="line.uom_id"/></td>
-                                <td class="text-end"><span t-field="line.price_upah" t-options="{'widget': 'monetary', 'display_currency': o.currency_id}"/></td>
-                                <td class="text-end"><span t-field="line.price_bahan" t-options="{'widget': 'monetary', 'display_currency': o.currency_id}"/></td>
-                                <td class="text-end"><span t-field="line.price_alat" t-options="{'widget': 'monetary', 'display_currency': o.currency_id}"/></td>
-                                <td class="text-end"><span t-field="line.unit_price" t-options="{'widget': 'monetary', 'display_currency': o.currency_id}"/></td>
-                                <td class="text-end"><span t-field="line.subtotal_upah" t-options="{'widget': 'monetary', 'display_currency': o.currency_id}"/></td>
-                                <td class="text-end"><span t-field="line.subtotal_bahan" t-options="{'widget': 'monetary', 'display_currency': o.currency_id}"/></td>
-                                <td class="text-end"><span t-field="line.subtotal_alat" t-options="{'widget': 'monetary', 'display_currency': o.currency_id}"/></td>
-                                <td class="text-end"><span t-field="line.subtotal" t-options="{'widget': 'monetary', 'display_currency': o.currency_id}"/></td>
+                                <t t-if="show_full_breakdown">
+                                    <td class="text-end"><span t-field="line.price_upah" t-options="{'widget': 'monetary', 'display_currency': o.currency_id}"/></td>
+                                    <td class="text-end"><span t-field="line.price_bahan" t-options="{'widget': 'monetary', 'display_currency': o.currency_id}"/></td>
+                                    <td class="text-end"><span t-field="line.price_alat" t-options="{'widget': 'monetary', 'display_currency': o.currency_id}"/></td>
+                                    <td class="text-end"><span t-field="line.unit_price" t-options="{'widget': 'monetary', 'display_currency': o.currency_id}"/></td>
+                                    <td class="text-end"><span t-field="line.subtotal_upah" t-options="{'widget': 'monetary', 'display_currency': o.currency_id}"/></td>
+                                    <td class="text-end"><span t-field="line.subtotal_bahan" t-options="{'widget': 'monetary', 'display_currency': o.currency_id}"/></td>
+                                    <td class="text-end"><span t-field="line.subtotal_alat" t-options="{'widget': 'monetary', 'display_currency': o.currency_id}"/></td>
+                                    <td class="text-end"><span t-field="line.subtotal" t-options="{'widget': 'monetary', 'display_currency': o.currency_id}"/></td>
+                                </t>
+                                <t t-else="">
+                                    <t t-set="upah_val" t-value="line.price_upah if line.price_upah else line.unit_price"/>
+                                    <t t-set="sub_val" t-value="line.subtotal_upah if line.price_upah else line.subtotal"/>
+                                    <td class="text-end"><span t-esc="upah_val" t-options="{'widget': 'monetary', 'display_currency': o.currency_id}"/></td>
+                                    <td class="text-end"><span t-esc="sub_val" t-options="{'widget': 'monetary', 'display_currency': o.currency_id}"/></td>
+                                </t>
                             </tr>
                         </t>
                         <tr class="fw-bold">
-                            <td colspan="3" class="text-end">Jumlah</td>
-                            <td class="text-end"><t t-esc="sum(o.line_ids.mapped('qty'))"/></td>
-                            <td/>
-                            <td colspan="3"/>
-                            <td/>
-                            <td class="text-end"><t t-esc="sum(o.line_ids.mapped('subtotal_upah'))" t-options="{'widget': 'monetary', 'display_currency': o.currency_id}"/></td>
-                            <td class="text-end"><t t-esc="sum(o.line_ids.mapped('subtotal_bahan'))" t-options="{'widget': 'monetary', 'display_currency': o.currency_id}"/></td>
-                            <td class="text-end"><t t-esc="sum(o.line_ids.mapped('subtotal_alat'))" t-options="{'widget': 'monetary', 'display_currency': o.currency_id}"/></td>
-                            <td class="text-end"><span t-field="o.total_work_value" t-options="{'widget': 'monetary', 'display_currency': o.currency_id}"/></td>
+                            <t t-set="label_colspan" t-value="7 if show_full_breakdown else 6"/>
+                            <t t-if="has_notes" t-set="label_colspan" t-value="label_colspan + 1"/>
+                            <t t-if="show_full_breakdown">
+                                <td t-att-colspan="4 if has_notes else 3" class="text-end">Jumlah</td>
+                                <td class="text-end"><t t-esc="sum(o.line_ids.mapped('qty'))"/></td>
+                                <td/>
+                                <td colspan="3"/>
+                                <td/>
+                                <td class="text-end"><t t-esc="sum(o.line_ids.mapped('subtotal_upah'))" t-options="{'widget': 'monetary', 'display_currency': o.currency_id}"/></td>
+                                <td class="text-end"><t t-esc="sum(o.line_ids.mapped('subtotal_bahan'))" t-options="{'widget': 'monetary', 'display_currency': o.currency_id}"/></td>
+                                <td class="text-end"><t t-esc="sum(o.line_ids.mapped('subtotal_alat'))" t-options="{'widget': 'monetary', 'display_currency': o.currency_id}"/></td>
+                                <td class="text-end"><span t-field="o.total_work_value" t-options="{'widget': 'monetary', 'display_currency': o.currency_id}"/></td>
+                            </t>
+                            <t t-else="">
+                                <td t-att-colspan="label_colspan" class="text-center">Total</td>
+                                <td class="text-end"><span t-field="o.total_work_value" t-options="{'widget': 'monetary', 'display_currency': o.currency_id}"/></td>
+                            </t>
                         </tr>
                     </tbody>
                 </table>
 
-                <div style="page-break-inside: avoid !important; break-inside: avoid !important;">
-                    <div class="mt-3">Catatan :</div>
-                    <div style="height: 50px;"/>
-                    <div class="text-end pe-4">Ttd</div>
-                    <div class="text-end mt-2 text-muted" style="font-size: 8.5px;">
-                        Dicetak oleh <span t-esc="env.user.name"/> / <span t-esc="datetime.datetime.now().strftime('%d-%b-%Y %H:%M:%S')"/>
-                    </div>
+                <div class="mt-2 fst-italic" style="font-size: 9.5px;">
+                    <div t-field="o.attachment_note"/>
+                    <div>Catatan : SPK, Lampiran dan RAB adalah satu kesatuan yang tidak bisa dilihat secara terpisah</div>
                 </div>
             </div>
-        </div>
+        </t>
     </template>
 
     <template id="report_spk_rab">

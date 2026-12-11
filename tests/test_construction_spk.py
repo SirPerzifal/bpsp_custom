@@ -2655,10 +2655,18 @@ class TestSpkSignatures(TransactionCase):
             'partner_id': vendor.id,
             'project_id': ctx['default_project_id'],
             'spk_id': ctx['default_spk_id'],
+            'payment_term_id': self.env.ref('account.account_payment_term_immediate').id,
             'order_line': ctx['default_order_line'],
         })
         self.assertEqual(spk.purchase_count, 1)
         self.assertEqual(po.project_id, proj)
+        po_html, _ = self.env['ir.actions.report']._render_qweb_html('purchase.report_purchaseorder', [po.id])
+        po_html_str = po_html.decode('utf-8')
+        self.assertIn('Termin Pembayaran:', po_html_str)
+        self.assertIn('Nomor Referensi:', po_html_str)
+        self.assertNotIn('Payment Terms:', po_html_str)
+        self.assertNotIn('Untaxed Amount', po_html_str)
+        self.assertLess(po_html_str.index('Alamat Pengiriman:'), po_html_str.index('Permintaan Penawaran Harga (RFQ)'))
 
         # Exceeding Approved RAB (110 > 100) still blocked
         with self.assertRaises(ValidationError):
@@ -2720,3 +2728,288 @@ class TestSpkSignatures(TransactionCase):
         self.pm_user.write({'group_ids': [Command.link(grp_terms.id), Command.link(grp_approvers.id)]})
         spk.with_user(self.pm_user).write({'other_terms': 'Allowed terms', 'gm_id': self.gm_user.id})
         self.assertEqual(spk.other_terms, 'Allowed terms')
+
+    def test_06_purchase_user_cannot_cancel_confirmed_po_and_menus_configured(self):
+        buyer = self.env['res.users'].create({
+            'name': 'PO Buyer NonAdmin',
+            'login': 'po_buyer_nocancel',
+            'email': 'po_buyer_nocancel@bpsp.invalid',
+            'group_ids': [(6, 0, [
+                self.env.ref('base.group_user').id,
+                self.env.ref('purchase.group_purchase_user').id,
+            ])],
+        })
+        vendor = self.env['res.partner'].create({'name': 'Cancel Test Vendor', 'supplier_rank': 1})
+        prod = self.env['product.product'].create({'name': 'Cancel Test Cement', 'type': 'consu'})
+        self.env.company.bpsp_require_rfq_for_po = False
+        po = self.env['purchase.order'].create({
+            'partner_id': vendor.id,
+            'order_line': [(0, 0, {'product_id': prod.id, 'product_qty': 2, 'price_unit': 50000})],
+        })
+        po.button_confirm()
+        self.assertEqual(po.state, 'purchase')
+        with self.assertRaises(UserError):
+            po.with_user(buyer).button_cancel()
+        po.button_cancel()
+        self.assertEqual(po.state, 'cancel')
+
+        # #18 & #19 menu checks
+        self.assertTrue(self.env.ref('bpsp_custom.menu_contacts_customers', raise_if_not_found=False))
+        self.assertTrue(self.env.ref('bpsp_custom.menu_contacts_vendors', raise_if_not_found=False))
+        unused_active = self.env['ir.ui.menu'].search([
+            ('name', 'in', ['Link Tracker', 'Planning', 'Shop Floor', 'Email Marketing', 'Barcode']),
+        ])
+        self.assertFalse(unused_active)
+
+    def test_07_non_admin_delete_disabled_in_views_and_unlink(self):
+        from lxml import etree
+        allow_del_group = self.env.ref('bpsp_custom.group_allow_delete')
+        sys_group = self.env.ref('base.group_system')
+        self.assertIn(allow_del_group, sys_group.implied_ids)
+
+        normal_user = self.env['res.users'].create({
+            'name': 'No Delete User',
+            'login': 'no_delete_user',
+            'email': 'no_delete_user@bpsp.invalid',
+            'group_ids': [(6, 0, [
+                self.env.ref('base.group_user').id,
+                self.env.ref('base.group_partner_manager').id,
+            ])],
+        })
+        admin_user = self.env['res.users'].create({
+            'name': 'Admin Delete User',
+            'login': 'admin_delete_user',
+            'email': 'admin_delete_user@bpsp.invalid',
+            'group_ids': [(6, 0, [
+                self.env.ref('base.group_user').id,
+                sys_group.id,
+            ])],
+        })
+
+        views_non_admin = self.env['res.partner'].with_user(normal_user).get_views([(False, 'form'), (False, 'list')])
+        for vtype in ('form', 'list'):
+            root = etree.fromstring(views_non_admin['views'][vtype]['arch'].encode('utf-8'))
+            self.assertEqual(root.get('delete'), '0')
+
+        views_admin = self.env['res.partner'].with_user(admin_user).get_views([(False, 'form')])
+        admin_root = etree.fromstring(views_admin['views']['form']['arch'].encode('utf-8'))
+        self.assertNotEqual(admin_root.get('delete'), '0')
+
+        partner = self.env['res.partner'].create({'name': 'Delete Guard Partner'})
+        with self.assertRaises(AccessError):
+            partner.with_user(normal_user).unlink()
+        partner.with_user(admin_user).unlink()
+        self.assertFalse(partner.exists())
+
+    def test_08_admin_project_create_only_vendor_bill(self):
+        from lxml import etree
+        admin_proj = self.env['res.users'].create({
+            'name': 'Admin Project Bill User',
+            'login': 'admin_proj_bill',
+            'email': 'admin_proj_bill@bpsp.invalid',
+            'group_ids': [(6, 0, [
+                self.env.ref('base.group_user').id,
+                self.env.ref('bpsp_custom.group_spk_user').id,
+                self.env.ref('bpsp_custom.group_admin_project').id,
+            ])],
+        })
+        views = self.env['account.move'].with_user(admin_proj).get_views([(False, 'form'), (False, 'list')])
+        for vtype in ('form', 'list'):
+            root = etree.fromstring(views['views'][vtype]['arch'].encode('utf-8'))
+            self.assertEqual(root.get('edit'), '0')
+
+        vendor = self.env['res.partner'].create({'name': 'Bill Vendor Test', 'supplier_rank': 1})
+        prod = self.env['product.product'].create({'name': 'Bill Prod Test', 'type': 'consu'})
+
+        bill = self.env['account.move'].with_user(admin_proj).create({
+            'move_type': 'in_invoice',
+            'partner_id': vendor.id,
+            'invoice_date': '2026-12-10',
+            'invoice_line_ids': [(0, 0, {
+                'product_id': prod.id,
+                'quantity': 2,
+                'price_unit': 100000,
+            })],
+        })
+        self.assertTrue(bill.exists())
+        self.assertEqual(bill.move_type, 'in_invoice')
+
+        with self.assertRaises(AccessError):
+            self.env['account.move'].with_user(admin_proj).create({
+                'move_type': 'out_invoice',
+                'partner_id': vendor.id,
+            })
+        with self.assertRaises(AccessError):
+            bill.with_user(admin_proj).write({'ref': 'Should Fail'})
+        with self.assertRaises(AccessError):
+            bill.with_user(admin_proj).unlink()
+
+    def test_09_spk_tax_auto_detect_and_planned_end_done_cron(self):
+        from datetime import timedelta
+        from odoo import fields
+        today = fields.Date.context_today(self.env.user)
+        person = self.env['res.partner'].create({'name': 'Subcon Perorangan', 'is_company': False})
+        comp = self.env['res.partner'].create({'name': 'Subcon PT Company', 'is_company': True})
+        proj = self.env['project.project'].create({'name': 'Tax & Cron Project'})
+        task = self.env['project.task'].create({'name': 'Unit A1', 'project_id': proj.id})
+
+        spk = self.env['construction.spk'].create({
+            'project_id': proj.id,
+            'spk_type': 'unit',
+            'task_id': task.id,
+            'partner_id': person.id,
+            'job_name': 'Tax & Planned End Test',
+            'date_start': today - timedelta(days=10),
+            'date_end': today + timedelta(days=20),
+        })
+        self.assertEqual(spk.partner_tax_type, 'person')
+        self.assertIn('2%', spk.tax_status)
+
+        spk.partner_id = comp.id
+        self.assertEqual(spk.partner_tax_type, 'company')
+        self.assertIn('2.65%', spk.tax_status)
+
+        spk.write({'state': 'progress'})
+        self.assertFalse(spk.can_mark_done)
+
+        spk.with_context(bypass_addendum_lock=True).write({'date_end': today + timedelta(days=3)})
+        self.assertTrue(spk.can_mark_done)
+
+        spk.with_context(bypass_addendum_lock=True).write({'date_end': today})
+        self.env['construction.spk']._cron_auto_complete_spk_at_planned_end()
+        self.assertEqual(spk.state, 'done')
+        self.assertEqual(spk.progress, 100)
+
+    def test_10_spk_po_receipt_routes_directly_to_site_location(self):
+        proj = self.env['project.project'].create({'name': 'Direct Site Receipt Project'})
+        self.assertTrue(proj.site_location_id)
+        task = self.env['project.task'].create({'name': 'Unit B1', 'project_id': proj.id})
+        subcon = self.env['res.partner'].create({'name': 'Site Subcon', 'supplier_rank': 1})
+        vendor = self.env['res.partner'].create({'name': 'Site Material Vendor', 'supplier_rank': 1})
+        prod = self.env['product.product'].create({'name': 'Site Direct Brick', 'type': 'consu', 'is_storable': True})
+
+        spk = self.env['construction.spk'].create({
+            'project_id': proj.id,
+            'spk_type': 'unit',
+            'task_id': task.id,
+            'partner_id': subcon.id,
+            'job_name': 'Brick Work',
+            'date_start': '2026-12-01',
+            'date_end': '2026-12-31',
+        })
+        self.env.company.bpsp_require_rfq_for_po = False
+
+        po_spk = self.env['purchase.order'].create({
+            'partner_id': vendor.id,
+            'project_id': proj.id,
+            'spk_id': spk.id,
+            'order_line': [(0, 0, {'product_id': prod.id, 'product_qty': 10, 'price_unit': 1000})],
+        })
+        po_spk.button_confirm()
+        picking_spk = po_spk.picking_ids[:1]
+        self.assertTrue(picking_spk)
+        self.assertEqual(picking_spk.spk_id, spk)
+        self.assertEqual(picking_spk.location_dest_id, proj.site_location_id)
+
+        po_proj = self.env['purchase.order'].create({
+            'partner_id': vendor.id,
+            'project_id': proj.id,
+            'order_line': [(0, 0, {'product_id': prod.id, 'product_qty': 5, 'price_unit': 1000})],
+        })
+        po_proj.button_confirm()
+        picking_proj = po_proj.picking_ids[:1]
+        self.assertTrue(picking_proj)
+        self.assertNotEqual(picking_proj.location_dest_id, proj.site_location_id)
+
+    def test_11_po_sign_wizard_and_disetujui_pdf(self):
+        import base64
+        png_1x1 = base64.b64encode(
+            b'\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01'
+            b'\x08\x06\x00\x00\x00\x1f\x15c4\x00\x00\x00\nIDATx\x9cc\x00\x01\x00'
+            b'\x00\x05\x00\x01\r\n-\xb4\x00\x00\x00\x00IEND\xaeB`\x82'
+        )
+        rfq_mgr = self.env['res.users'].create({
+            'name': 'PO Sign RFQ Mgr',
+            'login': 'po_sign_rfq_mgr',
+            'email': 'po_sign_rfq_mgr@bpsp.invalid',
+            'group_ids': [(6, 0, [
+                self.env.ref('base.group_user').id,
+                self.env.ref('bpsp_custom.group_rfq_manager').id,
+            ])],
+        })
+        admin_proj = self.env['res.users'].create({
+            'name': 'PO Sign Admin Project',
+            'login': 'po_sign_admin_proj',
+            'email': 'po_sign_admin_proj@bpsp.invalid',
+            'group_ids': [(6, 0, [
+                self.env.ref('base.group_user').id,
+                self.env.ref('bpsp_custom.group_admin_project').id,
+            ])],
+        })
+        vendor = self.env['res.partner'].create({'name': 'PO Sign Vendor', 'supplier_rank': 1})
+        prod = self.env['product.product'].create({'name': 'PO Sign Sand', 'type': 'consu'})
+        self.env.company.bpsp_require_rfq_for_po = True
+        po = self.env['purchase.order'].create({
+            'partner_id': vendor.id,
+            'order_line': [(0, 0, {'product_id': prod.id, 'product_qty': 3, 'price_unit': 20000})],
+        })
+        po.with_user(rfq_mgr).action_bpsp_approve_rfq()
+        self.assertEqual(po.state, 'to approve')
+
+        act = po.with_user(admin_proj).action_open_po_sign_wizard()
+        self.assertEqual(act['res_model'], 'po.sign.wizard')
+        wiz = self.env['po.sign.wizard'].with_user(admin_proj).create({
+            'order_id': po.id,
+            'signature': png_1x1,
+        })
+        wiz.action_sign_and_approve()
+        self.assertEqual(po.state, 'purchase')
+        self.assertTrue(po.bpsp_po_signature)
+        self.assertEqual(po.bpsp_po_signed_by, admin_proj)
+
+        html_bytes = self.env['ir.actions.report']._render_qweb_html('purchase.report_purchaseorder', [po.id])[0]
+        html_str = html_bytes.decode('utf-8')
+        self.assertIn('Disetujui oleh,', html_str)
+        self.assertIn(admin_proj.name, html_str)
+
+    def test_12_spk_2_party_approval_flow_and_report_columns(self):
+        import base64
+        png_1x1 = base64.b64encode(
+            b'\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01'
+            b'\x08\x06\x00\x00\x00\x1f\x15c4\x00\x00\x00\nIDATx\x9cc\x00\x01\x00'
+            b'\x00\x05\x00\x01\r\n-\xb4\x00\x00\x00\x00IEND\xaeB`\x82'
+        )
+        proj = self.env['project.project'].create({'name': '2-Party SPK Project'})
+        task = self.env['project.task'].create({'name': 'Unit C1', 'project_id': proj.id})
+        subcon = self.env['res.partner'].create({'name': '2-Party Subcon', 'supplier_rank': 1})
+        spk = self.env['construction.spk'].create({
+            'project_id': proj.id,
+            'spk_type': 'unit',
+            'task_id': task.id,
+            'partner_id': subcon.id,
+            'approval_flow': 'pm_dir',
+            'job_name': '2-Party Work',
+            'date_start': '2026-12-01',
+            'date_end': '2026-12-31',
+            'line_ids': [(0, 0, {'name': 'Main Work', 'qty': 1, 'price_upah': 1000000})],
+        })
+        spk.action_submit_for_approval()
+        self.assertEqual(spk.state, 'pending_approval')
+        self.assertEqual(spk.approval_step, 'pm')
+
+        spk._apply_internal_signature('pm', png_1x1)
+        self.assertEqual(spk.approval_step, 'director')
+        self.assertEqual(spk.state, 'pending_approval')
+
+        spk._apply_internal_signature('director', png_1x1)
+        self.assertEqual(spk.approval_step, 'done')
+        self.assertEqual(spk.state, 'confirmed')
+        self.assertTrue(spk.is_fully_signed)
+
+        html_bytes = self.env['ir.actions.report']._render_qweb_html('bpsp_custom.action_report_spk_agreement', [spk.id])[0]
+        html_str = html_bytes.decode('utf-8')
+        self.assertIn('Dibuat oleh,', html_str)
+        self.assertIn('Direktur', html_str)
+        self.assertIn('Pemborong', html_str)
+        self.assertNotIn('Diperiksa oleh,', html_str)
+        self.assertNotIn('Diketahui,', html_str)

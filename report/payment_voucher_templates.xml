@@ -1,0 +1,134 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="paperformat_bpsp_voucher" model="report.paperformat">
+        <field name="name">BPSP Voucher A4</field>
+        <field name="format">A4</field>
+        <field name="orientation">Portrait</field>
+        <field name="margin_top">10</field>
+        <field name="margin_bottom">10</field>
+        <field name="margin_left">10</field>
+        <field name="margin_right">10</field>
+        <field name="header_line" eval="False"/>
+        <field name="header_spacing">0</field>
+        <field name="dpi">90</field>
+    </record>
+
+    <record id="action_report_bpsp_payment_voucher" model="ir.actions.report">
+        <field name="name">Voucher Pembayaran / Penerimaan</field>
+        <field name="model">account.payment</field>
+        <field name="report_type">qweb-pdf</field>
+        <field name="report_name">bpsp_custom.report_bpsp_payment_voucher</field>
+        <field name="report_file">bpsp_custom.report_bpsp_payment_voucher</field>
+        <field name="print_report_name">'Voucher - %s' % (object.name or 'Draft').replace('/', '_')</field>
+        <field name="paperformat_id" ref="paperformat_bpsp_voucher"/>
+        <field name="binding_model_id" ref="account.model_account_payment"/>
+        <field name="binding_type">report</field>
+    </record>
+
+    <template id="report_bpsp_payment_voucher">
+        <t t-call="web.html_container">
+            <t t-foreach="docs._bpsp_voucher_groups()" t-as="v">
+                <t t-set="color" t-value="'#1f3c9c' if v['is_inbound'] else '#d9465f'"/>
+                <div class="page bpsp_voucher" t-attf-style="font-family: Arial, Helvetica, sans-serif; font-size: 13px; color: #222; page-break-after: always;">
+                    <style>
+                        .bpsp_voucher table { border-collapse: collapse; width: 100%; }
+                        .bpsp_voucher .vt td, .bpsp_voucher .vt th { padding: 4px 6px; vertical-align: top; }
+                        .bpsp_voucher .vt tr { page-break-inside: avoid; }
+                        .bpsp_voucher .lbl { white-space: nowrap; }
+                    </style>
+                    <!-- Header -->
+                    <table style="margin-bottom: 6px;">
+                        <tr>
+                            <td style="width: 52%; vertical-align: top;">
+                                <div t-attf-style="font-weight: 700; font-size: 17px; color: {{color}};" t-esc="v['company'].name.upper()"/>
+                                <div t-attf-style="font-weight: 700; font-size: 30px; line-height: 1.1; color: {{color}}; text-align: center; margin-top: 6px;">VOUCHER</div>
+                                <div t-attf-style="font-weight: 700; font-size: 30px; line-height: 1.1; color: {{color}}; text-align: center;"
+                                     t-esc="'PENERIMAAN' if v['is_inbound'] else 'PEMBAYARAN'"/>
+                            </td>
+                            <td style="width: 48%; vertical-align: top;">
+                                <table>
+                                    <tr t-foreach="[('Voucher No', v['number']), ('Tanggal', v['date']), ('Proyek', v['project']), ('Cek / BG No', v['check'])]" t-as="hl">
+                                        <td class="lbl" t-attf-style="color: {{color}}; width: 32%; padding: 3px 0;" t-esc="hl[0]"/>
+                                        <td t-attf-style="color: {{color}}; width: 4%; padding: 3px 0;">:</td>
+                                        <td t-attf-style="border-bottom: 1px solid {{color}}; padding: 3px 4px;" t-esc="hl[1]"/>
+                                    </tr>
+                                </table>
+                            </td>
+                        </tr>
+                    </table>
+                    <div t-attf-style="border-bottom: 3px double {{color}}; padding: 2px 0 4px 0; margin-bottom: 8px;">
+                        <span t-attf-style="color: {{color}};">DIBAYARKAN KEPADA:</span>
+                        <span t-esc="v['partner']"/>
+                    </div>
+
+                    <!-- Lines -->
+                    <t t-if="v['is_inbound']">
+                        <t t-set="cols" t-value="[('No', '7%'), ('Keterangan', '48%'), ('No. Kwit.', '20%'), ('Jumlah', '25%')]"/>
+                    </t>
+                    <t t-else="">
+                        <t t-set="cols" t-value="[('No', '6%'), ('Keterangan', '40%'), ('No. Cek', '14%'), ('Tgl Cek', '14%'), ('Jumlah', '26%')]"/>
+                    </t>
+                    <table class="vt">
+                        <thead>
+                            <tr>
+                                <th t-foreach="cols" t-as="c" t-attf-style="width: {{c[1]}}; border: 1px solid {{color}}; color: {{color}}; text-align: center; font-weight: 400;" t-esc="c[0]"/>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr t-foreach="v['rows']" t-as="row">
+                                <td t-attf-style="border: 1px solid {{color}}; text-align: center;" t-esc="'%02d' % (row_index + 1)"/>
+                                <td t-attf-style="border: 1px solid {{color}}; white-space: pre-line;" t-esc="row['description']"/>
+                                <t t-if="v['is_inbound']">
+                                    <td t-attf-style="border: 1px solid {{color}}; text-align: center;" t-esc="row['receipt_number']"/>
+                                </t>
+                                <t t-else="">
+                                    <td t-attf-style="border: 1px solid {{color}}; text-align: center;" t-esc="row['check_number']"/>
+                                    <td t-attf-style="border: 1px solid {{color}}; text-align: center;" t-esc="row['check_date']"/>
+                                </t>
+                                <td t-attf-style="border: 1px solid {{color}};">
+                                    <span style="float: left;">Rp</span>
+                                    <span style="float: right;" t-esc="row['amount']"/>
+                                </td>
+                            </tr>
+                            <!-- Always at least 7 rows -->
+                            <t t-foreach="range(max(0, 7 - len(v['rows'])))" t-as="blank">
+                                <tr>
+                                    <td t-foreach="cols" t-as="c" t-attf-style="border: 1px solid {{color}}; height: 26px;"/>
+                                </tr>
+                            </t>
+                            <tr>
+                                <td t-att-colspan="len(cols) - 2" style="border: none;"/>
+                                <td t-attf-style="border: 1px solid {{color}}; color: {{color}}; text-align: center;">Total</td>
+                                <td t-attf-style="border: 1px solid {{color}}; font-weight: 700;">
+                                    <span style="float: left;">Rp</span>
+                                    <span style="float: right;" t-esc="v['total']"/>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+
+                    <!-- Terbilang -->
+                    <table style="margin-top: 10px; page-break-inside: avoid;">
+                        <tr>
+                            <td t-attf-style="width: 12%; color: {{color}}; vertical-align: bottom; padding: 2px 0;">Terbilang:</td>
+                            <td t-attf-style="border-bottom: 1px solid {{color}}; padding: 2px 4px; font-style: italic;" t-esc="v['terbilang']"/>
+                        </tr>
+                        <tr>
+                            <td/>
+                            <td t-attf-style="border-bottom: 1px solid {{color}}; height: 20px;"/>
+                        </tr>
+                    </table>
+
+                    <!-- Signature boxes -->
+                    <table style="margin-top: 14px; page-break-inside: avoid;">
+                        <tr>
+                            <td t-foreach="['Dibuat Oleh :', 'Disetujui Oleh :', 'Dibukukan Oleh :', 'Diterima Oleh :']" t-as="s"
+                                t-attf-style="width: 25%; height: 90px; border: 2px solid {{color}}; color: {{color}}; text-align: center; vertical-align: top; padding-top: 4px;"
+                                t-esc="s"/>
+                        </tr>
+                    </table>
+                </div>
+            </t>
+        </t>
+    </template>
+</odoo>

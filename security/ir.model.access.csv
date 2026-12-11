@@ -64,3 +64,8 @@ access_spk_addendum_scope_line_user,spk.addendum.scope.line.user,model_spk_adden
 access_spk_addendum_material_line_user,spk.addendum.material.line.user,model_spk_addendum_material_line,base.group_user,1,1,1,1
 
 access_spk_sign_wizard_user,spk.sign.wizard.user,model_spk_sign_wizard,base.group_user,1,1,1,1
+access_account_move_admin_project,account.move.admin.project,account.model_account_move,group_admin_project,1,1,1,0
+access_account_move_line_admin_project,account.move.line.admin.project,account.model_account_move_line,group_admin_project,1,1,1,0
+access_account_journal_admin_project,account.journal.admin.project,account.model_account_journal,group_admin_project,1,0,0,0
+access_account_journal_group_admin_project,account.journal.group.admin.project,account.model_account_journal_group,group_admin_project,1,0,0,0
+access_po_sign_wizard_user,po.sign.wizard.user,model_po_sign_wizard,base.group_user,1,1,1,1

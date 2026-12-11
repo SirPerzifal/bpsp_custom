@@ -25,6 +25,7 @@ Custom work is the SPK layer, Bahasa Indonesia printouts, and PO PDF tweaks.
         'account_asset',
         'l10n_id',
         'portal',
+        'contacts',
     ],
     'data': [
         'security/spk_security.xml',
@@ -38,6 +39,8 @@ Custom work is the SPK layer, Bahasa Indonesia printouts, and PO PDF tweaks.
         'data/project_unit_type_data.xml',
         'data/foundation_setup.xml',
         'data/stock_export_data.xml',
+        'data/spk_cron_data.xml',
+        'data/bpsp_accounting_cron.xml',
         'views/project_unit_type_views.xml',
         'views/construction_spk_views.xml',
         'views/stock_picking_views.xml',
@@ -45,11 +48,13 @@ Custom work is the SPK layer, Bahasa Indonesia printouts, and PO PDF tweaks.
         'views/project_budget_views.xml',
         'views/purchase_order_views.xml',
         'views/res_config_settings_views.xml',
+        'views/bpsp_accounting_views.xml',
         'views/menus.xml',
         'views/favicon_templates.xml',
         'report/spk_reports.xml',
         'report/spk_report_templates.xml',
         'report/purchase_order_templates.xml',
+        'report/payment_voucher_templates.xml',
     ],
     'installable': True,
     'application': False,
@@ -57,6 +62,7 @@ Custom work is the SPK layer, Bahasa Indonesia printouts, and PO PDF tweaks.
     'assets': {
         'web.assets_backend': [
             'bpsp_custom/static/src/js/float_hide_trailing_zeros.js',
+            'bpsp_custom/static/src/scss/form_save_button.scss',
         ],
     },
     'author': 'GWU-Studio',

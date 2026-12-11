@@ -17,3 +17,6 @@ from . import purchase_order
 from . import product_template
 from . import stock_picking
 from . import stock_location
+from . import base_delete_guard
+from . import account_move
+from . import bpsp_accounting

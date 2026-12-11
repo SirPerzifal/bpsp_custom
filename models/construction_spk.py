@@ -1,3 +1,4 @@
+import datetime
 import re
 from markupsafe import Markup
 from odoo import api, fields, models
@@ -154,6 +155,19 @@ class ConstructionSPK(models.Model):
     bpsp_require_spk_4_signatures = fields.Boolean(
         related='company_id.bpsp_require_spk_4_signatures',
     )
+    approval_flow = fields.Selection(
+        [
+            ('full_4', '4 Signatures (PM -> GM -> Director -> Finance)'),
+            ('pm_gm_dir', '3 Signatures (PM -> GM -> Director)'),
+            ('pm_dir', '2 Signatures (PM -> Director)'),
+            ('pm_gm', '2 Signatures (PM -> GM)'),
+            ('pm_fin', '2 Signatures (PM -> Finance)'),
+        ],
+        string='Approval Flow',
+        default='full_4',
+        required=True,
+        tracking=True,
+    )
     approval_step = fields.Selection(
         [
             ('draft', 'Draft'),
@@ -192,9 +206,22 @@ class ConstructionSPK(models.Model):
     work_volume = fields.Float(string='Work Volume', digits='Product Unit')
     work_uom_id = fields.Many2one('uom.uom', string='Volume UoM')
     contract_type = fields.Char(string='Contract Type', default='Lump Sum')
+    partner_tax_type = fields.Selection(
+        [('person', 'Perorangan'), ('company', 'Company')],
+        string='Tipe Pajak Kontraktor',
+        compute='_compute_partner_tax_type',
+        store=True,
+        readonly=False,
+    )
     tax_status = fields.Char(
         string='Tax Status',
-        default='PPh - Pajak ditanggung pemberi kerja sebesar 2.65%',
+        compute='_compute_tax_status',
+        store=True,
+        readonly=False,
+    )
+    can_mark_done = fields.Boolean(
+        string='Can Mark Done',
+        compute='_compute_can_mark_done',
     )
     payment_term_text = fields.Text(
         string='Payment Terms',
@@ -206,6 +233,7 @@ class ConstructionSPK(models.Model):
         string='Attachment Note',
         default='Lampiran: Siteplan dan RAB.',
     )
+    work_notes = fields.Text(string='Catatan Pekerjaan (RAB)')
     amount_words = fields.Char(string='Amount in Words', compute='_compute_amount_words')
     site_location_id = fields.Many2one(
         'stock.location',
@@ -1098,7 +1126,23 @@ class ConstructionSPK(models.Model):
                                 )
                             raise ValidationError(msg)
 
+    _APPROVAL_FLOW_STEPS = {
+        'full_4': ['pm', 'gm', 'director', 'finance'],
+        'pm_gm_dir': ['pm', 'gm', 'director'],
+        'pm_dir': ['pm', 'director'],
+        'pm_gm': ['pm', 'gm'],
+        'pm_fin': ['pm', 'finance'],
+    }
+
+    def _get_approval_steps(self):
+        self.ensure_one()
+        return self._APPROVAL_FLOW_STEPS.get(
+            self.approval_flow or 'full_4',
+            ['pm', 'gm', 'director', 'finance'],
+        )
+
     @api.depends(
+        'approval_flow',
         'pm_signed_on',
         'gm_signed_on',
         'director_signed_on',
@@ -1106,15 +1150,11 @@ class ConstructionSPK(models.Model):
     )
     def _compute_is_fully_signed(self):
         for spk in self:
-            spk.is_fully_signed = bool(
-                spk.pm_signed_on
-                and spk.gm_signed_on
-                and spk.director_signed_on
-                and spk.finance_signed_on
-            )
+            steps = spk._get_approval_steps()
+            spk.is_fully_signed = all(bool(getattr(spk, f'{s}_signed_on')) for s in steps)
 
     def action_submit_for_approval(self):
-        """Submit SPK into the 4-party sequential signature workflow (PM -> GM -> Director -> Finance)."""
+        """Submit SPK into the configured sequential signature workflow."""
         for spk in self:
             if spk.state != 'draft':
                 raise UserError(self.env._('Only Draft SPKs can be submitted for approval.'))
@@ -1122,11 +1162,15 @@ class ConstructionSPK(models.Model):
                 raise UserError(self.env._('Please define scope of work before submitting the SPK for approval.'))
             spk._check_spk_rab_limit()
             spk._assign_number()
+            steps = spk._get_approval_steps()
             spk.write({
                 'state': 'pending_approval',
-                'approval_step': 'pm',
+                'approval_step': steps[0],
             })
-            spk.message_post(body=self.env._('SPK submitted for 4-party sequential signature approval (Step 1: Project Manager).'))
+            spk.message_post(body=self.env._(
+                'SPK submitted for %s-party sequential signature approval (Step 1: Project Manager).',
+                len(steps),
+            ))
 
     def action_open_sign_wizard(self):
         self.ensure_one()
@@ -1180,48 +1224,46 @@ class ConstructionSPK(models.Model):
             raise UserError(self.env._('Please draw or provide a signature before approving.'))
         now = fields.Datetime.now()
         user = self.env.user
+        steps = self._get_approval_steps()
+        if step not in steps:
+            raise UserError(self.env._('Step %s is not part of this SPK approval flow.', step))
+        idx = steps.index(step)
+        next_step = steps[idx + 1] if idx + 1 < len(steps) else 'done'
+
+        step_labels = {
+            'pm': 'Project Manager',
+            'gm': 'General Manager',
+            'director': 'Director',
+            'finance': 'Finance Manager',
+        }
+        vals = {'approval_step': next_step}
         if step == 'pm':
-            self.sudo().write({
-                'pm_signature': signature_data,
-                'pm_signed_by': user.id,
-                'pm_signed_on': now,
-                'approval_step': 'gm',
-            })
-            self.sudo().message_post(body=self.env._('Step 1 signed & approved by Project Manager: %s. Next: General Manager.', user.name))
+            vals.update({'pm_signature': signature_data, 'pm_signed_by': user.id, 'pm_signed_on': now})
         elif step == 'gm':
-            vals = {
-                'gm_signature': signature_data,
-                'gm_signed_by': user.id,
-                'gm_signed_on': now,
-                'approval_step': 'director',
-            }
+            vals.update({'gm_signature': signature_data, 'gm_signed_by': user.id, 'gm_signed_on': now})
             if not self.gm_id:
                 vals['gm_id'] = user.id
-            self.sudo().write(vals)
-            self.sudo().message_post(body=self.env._('Step 2 signed & approved by General Manager: %s. Next: Director.', user.name))
         elif step == 'director':
-            vals = {
-                'director_signature': signature_data,
-                'director_signed_by': user.id,
-                'director_signed_on': now,
-                'approval_step': 'finance',
-            }
+            vals.update({'director_signature': signature_data, 'director_signed_by': user.id, 'director_signed_on': now})
             if not self.director_id:
                 vals['director_id'] = user.id
-            self.sudo().write(vals)
-            self.sudo().message_post(body=self.env._('Step 3 signed & approved by Director: %s. Next: Finance Manager.', user.name))
         elif step == 'finance':
-            vals = {
-                'finance_signature': signature_data,
-                'finance_signed_by': user.id,
-                'finance_signed_on': now,
-                'approval_step': 'done',
-            }
+            vals.update({'finance_signature': signature_data, 'finance_signed_by': user.id, 'finance_signed_on': now})
             if not self.finance_user_id:
                 vals['finance_user_id'] = user.id
-            self.sudo().write(vals)
-            self.sudo().message_post(body=self.env._('Step 4 signed & approved by Finance Manager: %s. All 4 signatures complete — SPK confirmed.', user.name))
+        self.sudo().write(vals)
+
+        if next_step == 'done':
+            self.sudo().message_post(body=self.env._(
+                'Step %s signed & approved by %s: %s. All required signatures complete — SPK confirmed.',
+                idx + 1, step_labels.get(step, step), user.name,
+            ))
             self.sudo().with_context(bpsp_skip_sig_gate=True).action_confirm()
+        else:
+            self.sudo().message_post(body=self.env._(
+                'Step %s signed & approved by %s: %s. Next: %s.',
+                idx + 1, step_labels.get(step, step), user.name, step_labels.get(next_step, next_step),
+            ))
 
     def action_confirm(self):
         for spk in self:
@@ -1266,6 +1308,54 @@ class ConstructionSPK(models.Model):
                 'actual_end': spk.actual_end or today,
                 'progress': 100,
             })
+
+    @api.depends('partner_id', 'partner_id.is_company')
+    def _compute_partner_tax_type(self):
+        for spk in self:
+            if spk.partner_id:
+                spk.partner_tax_type = 'company' if spk.partner_id.is_company else 'person'
+            elif not spk.partner_tax_type:
+                spk.partner_tax_type = 'person'
+
+    @api.depends('partner_tax_type')
+    def _compute_tax_status(self):
+        for spk in self:
+            if spk.partner_tax_type == 'company':
+                spk.tax_status = 'PPh - Pajak ditanggung pemberi kerja sebesar 2.65%'
+            else:
+                spk.tax_status = 'PPh - Pajak ditanggung penerima kerja sebesar 2%'
+
+    @api.depends('state', 'date_end')
+    def _compute_can_mark_done(self):
+        today = fields.Date.context_today(self)
+        for spk in self:
+            if spk.state != 'progress':
+                spk.can_mark_done = False
+            elif not spk.date_end:
+                spk.can_mark_done = True
+            else:
+                spk.can_mark_done = today >= (spk.date_end - datetime.timedelta(days=7))
+
+    @api.model
+    def _cron_auto_complete_spk_at_planned_end(self):
+        """Auto-complete in-progress SPKs whose Planned End date has arrived."""
+        today = fields.Date.context_today(self)
+        spks = self.search([
+            ('state', '=', 'progress'),
+            ('date_end', '<=', today),
+        ])
+        for spk in spks:
+            try:
+                spk.action_done()
+                spk.message_post(body=self.env._(
+                    'SPK automatically marked Done because Planned End (%s) has been reached.',
+                    spk.date_end,
+                ))
+            except UserError as err:
+                spk.message_post(body=self.env._(
+                    'Auto-Done skipped at Planned End (%s): %s',
+                    spk.date_end, str(err),
+                ))
 
     def action_close(self):
         self.write({'state': 'closed'})
@@ -1523,6 +1613,16 @@ class ConstructionSPK(models.Model):
             'domain': [('id', 'in', self.purchase_ids.ids)],
             'context': {'default_spk_id': self.id, 'default_project_id': self.project_id.id},
         }
+
+    def _format_date_id(self, dt):
+        """Format a date/datetime using Indonesian month names."""
+        if not dt:
+            return ''
+        months = [
+            '', 'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
+            'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember',
+        ]
+        return f"{dt.day} {months[dt.month]} {dt.year}"
 
 
 class ConstructionSpkUnitSummary(models.Model):

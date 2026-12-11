@@ -43,6 +43,22 @@ class PurchaseOrder(models.Model):
         copy=False,
         readonly=True,
     )
+    bpsp_po_signature = fields.Binary(
+        string='Disetujui Oleh (Signature)',
+        attachment=True,
+        copy=False,
+    )
+    bpsp_po_signed_by = fields.Many2one(
+        'res.users',
+        string='Signed By',
+        copy=False,
+        readonly=True,
+    )
+    bpsp_po_signed_date = fields.Datetime(
+        string='Signed Date',
+        copy=False,
+        readonly=True,
+    )
     bpsp_po_approved = fields.Boolean(
         string='PO Approved',
         copy=False,
@@ -309,8 +325,77 @@ class PurchaseOrder(models.Model):
             'bpsp_po_approved': False,
             'bpsp_po_approved_by': False,
             'bpsp_po_approved_date': False,
+            'bpsp_po_signature': False,
+            'bpsp_po_signed_by': False,
+            'bpsp_po_signed_date': False,
         })
         return res
+
+    def action_open_po_sign_wizard(self):
+        self.ensure_one()
+        return {
+            'type': 'ir.actions.act_window',
+            'name': _('Sign & Approve Purchase Order'),
+            'res_model': 'po.sign.wizard',
+            'view_mode': 'form',
+            'target': 'new',
+            'context': {'default_order_id': self.id},
+        }
+
+    def _apply_po_signature(self, signature):
+        self.ensure_one()
+        if not signature:
+            raise UserError(_("Please draw or upload a signature first."))
+        if not (
+            self.env.user.has_group('bpsp_custom.group_admin_project')
+            or self.env.user.has_group('purchase.group_purchase_manager')
+            or self.env.is_admin()
+            or self.env.su
+        ):
+            raise AccessError(_("You are not authorized to sign/approve this Purchase Order."))
+        self.write({
+            'bpsp_po_signature': signature,
+            'bpsp_po_signed_by': self.env.user.id,
+            'bpsp_po_signed_date': fields.Datetime.now(),
+        })
+        if self.state == 'to approve':
+            self.button_approve()
+        else:
+            self.message_post(body=_("Purchase Order signed by %s.") % self.env.user.name)
+
+    def button_cancel(self):
+        """Prevent non-administrators from cancelling confirmed Purchase Orders."""
+        if not self.env.is_superuser() and not self.env.user.has_group('base.group_system'):
+            confirmed = self.filtered(lambda po: po.state in ('purchase', 'done'))
+            if confirmed:
+                raise UserError(self.env._(
+                    'Confirmed Purchase Orders (%s) cannot be cancelled. Only an Administrator can cancel a confirmed PO.',
+                    ', '.join(confirmed.mapped('name')),
+                ))
+        return super().button_cancel()
+
+    @api.onchange('spk_id')
+    def _onchange_spk_id_set_project(self):
+        for order in self:
+            if order.spk_id and order.spk_id.project_id:
+                order.project_id = order.spk_id.project_id
+
+    def _get_destination_location(self):
+        self.ensure_one()
+        if self.spk_id:
+            site_loc = self.spk_id.site_location_id or self.project_id.site_location_id
+            if site_loc:
+                return site_loc.id
+        return super()._get_destination_location()
+
+    def _prepare_picking(self):
+        vals = super()._prepare_picking()
+        if self.spk_id:
+            vals['spk_id'] = self.spk_id.id
+            site_loc = self.spk_id.site_location_id or self.project_id.site_location_id
+            if site_loc:
+                vals['location_dest_id'] = site_loc.id
+        return vals
 
     @api.model_create_multi
     def create(self, vals_list):

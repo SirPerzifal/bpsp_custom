@@ -4,6 +4,7 @@
     <menuitem id="menu_bpsp_spk" name="SPK (Work Orders)" parent="menu_bpsp_root" action="action_construction_spk" sequence="10"/>
     <menuitem id="menu_bpsp_budget" name="Budget vs Actual" parent="menu_bpsp_root" action="action_bpsp_budget_vs_actual" sequence="15"/>
     <menuitem id="menu_bpsp_discipline" name="Work Disciplines" parent="menu_bpsp_root" action="action_construction_discipline" sequence="20" groups="bpsp_custom.group_spk_manager"/>
+    <menuitem id="menu_bpsp_vendor_bills" name="Vendor Bills" parent="menu_bpsp_root" action="account.action_move_in_invoice" sequence="25" groups="bpsp_custom.group_admin_project"/>
 
     <record id="action_transfer_to_site" model="ir.actions.act_window">
         <field name="name">Transfer to Site</field>
@@ -17,4 +18,23 @@
     </record>
     <menuitem id="menu_transfer_to_site" name="Transfer to Site" parent="stock.menu_stock_transfers"
         action="action_transfer_to_site" sequence="30" groups="stock.group_stock_user"/>
+
+    <record id="action_contacts_customers" model="ir.actions.act_window">
+        <field name="name">Customers</field>
+        <field name="res_model">res.partner</field>
+        <field name="view_mode">kanban,list,form</field>
+        <field name="domain">[('customer_rank', '&gt;', 0)]</field>
+        <field name="context">{'default_customer_rank': 1, 'res_partner_search_mode': 'customer', 'default_is_company': True}</field>
+    </record>
+    <record id="action_contacts_vendors" model="ir.actions.act_window">
+        <field name="name">Vendors</field>
+        <field name="res_model">res.partner</field>
+        <field name="view_mode">kanban,list,form</field>
+        <field name="domain">[('supplier_rank', '&gt;', 0)]</field>
+        <field name="context">{'default_supplier_rank': 1, 'res_partner_search_mode': 'supplier', 'default_is_company': True}</field>
+    </record>
+    <menuitem id="menu_contacts_customers" name="Customers" parent="contacts.menu_contacts"
+        action="action_contacts_customers" sequence="3"/>
+    <menuitem id="menu_contacts_vendors" name="Vendors" parent="contacts.menu_contacts"
+        action="action_contacts_vendors" sequence="4"/>
 </odoo>

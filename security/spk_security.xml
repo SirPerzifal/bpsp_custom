@@ -46,4 +46,15 @@
         <field name="user_ids" eval="[(4, ref('base.user_admin')), (4, ref('base.user_root'))]"/>
         <field name="comment">Allows viewing and assigning GM, Director, and Finance signatories on SPK.</field>
     </record>
+
+    <record id="group_allow_delete" model="res.groups">
+        <field name="name">Allow Delete Records</field>
+        <field name="sequence">90</field>
+        <field name="user_ids" eval="[(4, ref('base.user_admin')), (4, ref('base.user_root'))]"/>
+        <field name="comment">Allows deleting records in UI (otherwise Delete is hidden and only Archive is available).</field>
+    </record>
+
+    <record id="base.group_system" model="res.groups">
+        <field name="implied_ids" eval="[(4, ref('bpsp_custom.group_allow_delete'))]"/>
+    </record>
 </odoo>

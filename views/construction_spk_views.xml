@@ -82,7 +82,8 @@
                     <button name="action_open_sign_wizard" type="object" string="Sign &amp; Approve (Finance)" class="btn-primary" invisible="state != 'pending_approval' or approval_step != 'finance'"/>
                     <button name="action_open_breakdown_wizard" type="object" string="Break down to Units" class="btn-primary" invisible="spk_type != 'general' or state in ('draft', 'pending_approval', 'closed') or total_units_count &gt; 0"/>
                     <button name="action_progress" type="object" string="Start" class="btn-primary" invisible="state != 'confirmed'"/>
-                    <button name="action_done" type="object" string="Done" class="btn-primary" invisible="state != 'progress'"/>
+                    <field name="can_mark_done" invisible="1"/>
+                    <button name="action_done" type="object" string="Done" class="btn-primary" invisible="state != 'progress' or not can_mark_done"/>
                     <button name="action_close" type="object" string="Close" invisible="state != 'done'" groups="bpsp_custom.group_spk_manager"/>
                     <button name="action_draft" type="object" string="Reset to Draft" invisible="state not in ('pending_approval', 'confirmed')" groups="bpsp_custom.group_spk_manager"/>
                     <button name="action_open_bom_wizard" type="object" string="Load from BoM" invisible="state in ('done', 'closed')"/>
@@ -142,6 +143,7 @@
                             <field name="partner_contact" readonly="state != 'draft'"/>
                             <field name="partner_phone"/>
                             <field name="user_id" readonly="state == 'closed'"/>
+                            <field name="approval_flow" readonly="state != 'draft'"/>
                             <field name="date_issued" readonly="state != 'draft'"/>
                             <field name="date_start" readonly="state != 'draft'"/>
                             <field name="date_end" readonly="state != 'draft'"/>
@@ -175,6 +177,8 @@
                                     <field name="discipline_id" domain="[('id', 'in', parent.discipline_ids)]"/>
                                     <field name="product_id" domain="(parent.allowed_rab_product_ids and [('id', 'in', parent.allowed_rab_product_ids)] or []) + (discipline_id and [('discipline_ids', 'in', [discipline_id])] or [('discipline_ids', 'in', parent.discipline_ids)])"/>
                                     <field name="name"/>
+                                    <field name="is_subitem" optional="show"/>
+                                    <field name="unit_qty" optional="show" options="{'hide_trailing_zeros': True}"/>
                                     <field name="qty" optional="hide" options="{'hide_trailing_zeros': True}"/>
                                     <field name="uom_id" optional="hide"/>
                                     <field name="price_upah" optional="hide"/>
@@ -195,6 +199,7 @@
                             </group>
                             <group>
                                 <field name="amount_words" readonly="1"/>
+                                <field name="work_notes" placeholder="Catatan pekerjaan / pekerjaan keluar (tampil di Lampiran RAB)..."/>
                             </group>
                         </page>
                         <page string="Contract Terms" name="terms">
@@ -202,6 +207,7 @@
                                 <group string="Terms &amp; Conditions">
                                     <field name="contract_type" readonly="state != 'draft'"/>
                                     <field name="retention_percent" readonly="state != 'draft'"/>
+                                    <field name="partner_tax_type" readonly="state != 'draft'"/>
                                     <field name="tax_status" readonly="state != 'draft'"/>
                                     <field name="payment_term_text" readonly="state != 'draft'"/>
                                     <field name="other_terms" readonly="state != 'draft'" groups="bpsp_custom.group_spk_edit_terms"/>

@@ -2,5 +2,6 @@
 <odoo>
     <function model="res.company" name="_bpsp_apply_foundation"/>
     <function model="res.company" name="_bpsp_seed_purchase_groups"/>
+    <function model="res.company" name="_bpsp_hide_unused_menus"/>
 </odoo>
 
