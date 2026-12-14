@@ -151,6 +151,8 @@ class ResCompany(models.Model):
             return
         if not idr.active:
             idr.active = True
+        if idr.rounding != 1.0 and not idr._has_accounting_entries():
+            idr.rounding = 1.0
         company = self.env.company
         if company.currency_id != idr:
             company.currency_id = idr

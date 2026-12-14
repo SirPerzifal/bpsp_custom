@@ -298,3 +298,19 @@ class TestBpspAccounting(TransactionCase):
         self.assertIn('1.000.000', html)
         self.assertIn('Tiga Belas Juta', html)
         self.assertIn('Satu Juta', html)
+
+    def test_05_idr_zero_decimals_and_half_up_rounding(self):
+        """Half-up rounding (>=.5 up, <.5 down) and zero-decimal IDR formatting."""
+        from odoo.addons.bpsp_custom.models.bpsp_accounting import bpsp_fmt_amount, bpsp_round_idr
+
+        self.env['res.company']._bpsp_set_currency_idr()
+        idr = self.env.ref('base.IDR')
+        if not idr._has_accounting_entries():
+            self.assertEqual(idr.rounding, 1.0)
+            self.assertEqual(idr.decimal_places, 0)
+
+        self.assertEqual(bpsp_round_idr(100.5), 101)
+        self.assertEqual(bpsp_round_idr(101.5), 102)
+        self.assertEqual(bpsp_round_idr(100.49), 100)
+        self.assertEqual(bpsp_fmt_amount(13355734.5), '13.355.735')
+        self.assertEqual(bpsp_fmt_amount(13355734.4), '13.355.734')

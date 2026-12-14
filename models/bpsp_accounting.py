@@ -3,6 +3,7 @@ import calendar
 import io
 import logging
 from datetime import timedelta
+from decimal import Decimal, ROUND_HALF_UP
 
 from odoo import api, fields, models
 from odoo.exceptions import UserError
@@ -26,9 +27,14 @@ DEFAULT_CLOSING = (
 )
 
 
+def bpsp_round_idr(value):
+    """Round IDR amount to integer using half-up (>= .5 up, < .5 down)."""
+    return int(Decimal(str(value or 0.0)).quantize(Decimal('1'), rounding=ROUND_HALF_UP))
+
+
 def bpsp_fmt_amount(value):
     """Indonesian number format without decimals: 13355734 -> 13.355.734"""
-    return '{:,.0f}'.format(round(value or 0.0)).replace(',', '.')
+    return '{:,}'.format(bpsp_round_idr(value)).replace(',', '.')
 
 
 def bpsp_fmt_qty(value):
@@ -48,7 +54,7 @@ def bpsp_fmt_date(value):
 def bpsp_terbilang(value):
     try:
         from num2words import num2words
-        words = num2words(int(round(value or 0.0)), lang='id')
+        words = num2words(bpsp_round_idr(value), lang='id')
     except Exception:  # noqa: BLE001
         return ''
     return ' '.join(w.capitalize() for w in words.split()) + ' Rupiah'
@@ -443,8 +449,8 @@ class AccountMove(models.Model):
             cell_text(cells[3], row['qty'], align=R)
             cell_text(cells[4], row['price'], align=R)
             cell_text(cells[5], row['subtotal'], align=R)
-        total = round(self.amount_untaxed)
-        tax = round(total * INVOICE_TAX_PERCENT / 100.0)
+        total = bpsp_round_idr(self.amount_untaxed)
+        tax = bpsp_round_idr(Decimal(total) * Decimal(str(INVOICE_TAX_PERCENT)) / Decimal('100'))
         net = total - tax
         for label, value, bold in (
             ('Total', total, True),
