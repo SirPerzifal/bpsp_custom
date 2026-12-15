@@ -69,3 +69,4 @@ access_account_move_line_admin_project,account.move.line.admin.project,account.m
 access_account_journal_admin_project,account.journal.admin.project,account.model_account_journal,group_admin_project,1,0,0,0
 access_account_journal_group_admin_project,account.journal.group.admin.project,account.model_account_journal_group,group_admin_project,1,0,0,0
 access_po_sign_wizard_user,po.sign.wizard.user,model_po_sign_wizard,base.group_user,1,1,1,1
+access_bpsp_payment_line_user,bpsp.payment.line.user,model_bpsp_payment_line,base.group_user,1,1,1,1

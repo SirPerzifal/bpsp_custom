@@ -9,15 +9,19 @@
             <xpath expr="//app[@name='account']" position="inside">
                 <block title="BPSP Accounting" name="bpsp_accounting_settings">
                     <setting id="bpsp_payment_name_pattern" string="Payment number pattern" company_dependent="1"
-                             help="Placeholders: {seq:03d}, {code} (journal short code), {year}, {month}, {month_roman}. Restarts at 001 every month per journal. Example: 001/BKT1/2026/XI">
+                             help="Placeholders: {seq:03d}, {code} (journal short code), {year}, {month}, {month_roman}. Restarts at 001 every month per journal. Example: 001/BKT1/2026/12">
                         <field name="bpsp_payment_name_pattern"/>
                     </setting>
                     <setting id="bpsp_due_reminder_days" string="Due date reminder (days before)" company_dependent="1"
                              help="A To-Do activity is created on unpaid customer invoices and vendor bills this many days before the due date. 0 = disabled.">
                         <field name="bpsp_due_reminder_days"/>
                     </setting>
-                    <setting id="bpsp_invoice_letter" string="Invoice letter (DOCX)" company_dependent="1"
-                             help="Text and signatories printed on the DOCX invoice.">
+                    <setting id="bpsp_rounding_account_id" string="Rounding account" company_dependent="1"
+                             help="Account used for manual rounding adjustments on Customer Invoices and Vendor Bills.">
+                        <field name="bpsp_rounding_account_id"/>
+                    </setting>
+                    <setting id="bpsp_invoice_letter" string="Invoice letter (PDF)" company_dependent="1"
+                             help="Text and signatories printed on the PDF invoice.">
                         <div class="content-group">
                             <div class="row mt8">
                                 <label for="bpsp_invoice_city" string="City" class="col-lg-4 o_light_label"/>
@@ -30,6 +34,10 @@
                             <div class="row mt8">
                                 <label for="bpsp_invoice_closing_text" string="Closing text" class="col-lg-4 o_light_label"/>
                                 <field name="bpsp_invoice_closing_text" class="col-lg-8"/>
+                            </div>
+                            <div class="row mt8">
+                                <label for="bpsp_invoice_prepared_by" string="Dibuat Oleh" class="col-lg-4 o_light_label"/>
+                                <field name="bpsp_invoice_prepared_by" class="col-lg-8"/>
                             </div>
                             <div class="row mt8">
                                 <label for="bpsp_invoice_checked_by" string="Diperiksa Oleh" class="col-lg-4 o_light_label"/>
@@ -45,6 +53,27 @@
                             </div>
                         </div>
                     </setting>
+                    <setting id="bpsp_voucher_signatories" string="Payment Voucher Signatories" company_dependent="1"
+                             help="Names printed below the 4 physical signature boxes on Payment &amp; Receipt Vouchers.">
+                        <div class="content-group">
+                            <div class="row mt8">
+                                <label for="bpsp_voucher_prepared_by" string="Dibuat Oleh" class="col-lg-4 o_light_label"/>
+                                <field name="bpsp_voucher_prepared_by" class="col-lg-8"/>
+                            </div>
+                            <div class="row mt8">
+                                <label for="bpsp_voucher_approved_by" string="Disetujui Oleh" class="col-lg-4 o_light_label"/>
+                                <field name="bpsp_voucher_approved_by" class="col-lg-8"/>
+                            </div>
+                            <div class="row mt8">
+                                <label for="bpsp_voucher_booked_by" string="Dibukukan Oleh" class="col-lg-4 o_light_label"/>
+                                <field name="bpsp_voucher_booked_by" class="col-lg-8"/>
+                            </div>
+                            <div class="row mt8">
+                                <label for="bpsp_voucher_received_by" string="Diterima Oleh" class="col-lg-4 o_light_label"/>
+                                <field name="bpsp_voucher_received_by" class="col-lg-8"/>
+                            </div>
+                        </div>
+                    </setting>
                 </block>
             </xpath>
         </field>
@@ -57,8 +86,11 @@
         <field name="inherit_id" ref="account.view_move_form"/>
         <field name="arch" type="xml">
             <xpath expr="//header" position="inside">
-                <button name="action_bpsp_print_invoice_docx" string="Cetak Invoice (DOCX)" type="object"
-                        icon="fa-file-word-o"
+                <button name="action_bpsp_print_invoice_pdf" string="Cetak Invoice (PDF)" type="object"
+                        icon="fa-file-pdf-o"
+                        invisible="move_type not in ('out_invoice', 'out_refund')"/>
+                <button name="action_bpsp_print_voucher_penerimaan" string="Cetak Voucher Penerimaan" type="object"
+                        icon="fa-print"
                         invisible="move_type not in ('out_invoice', 'out_refund')"/>
             </xpath>
             <xpath expr="//field[@name='payment_reference']" position="before">
@@ -66,6 +98,12 @@
                        placeholder="Tagihan Pembayaran Opname Pekerjaan ..."/>
                 <field name="bpsp_spk_id" invisible="move_type not in ('out_invoice', 'out_refund', 'in_invoice', 'in_refund')"
                        options="{'no_create': True}"/>
+            </xpath>
+            <xpath expr="//field[@name='tax_totals']" position="after">
+                <group col="2" class="mt8" invisible="move_type not in ('out_invoice', 'out_refund', 'in_invoice', 'in_refund')">
+                    <field name="bpsp_rounding_amount" readonly="state != 'draft'"/>
+                    <field name="bpsp_rounding_note" placeholder="Catatan internal pembulatan (tidak dicetak)..."/>
+                </group>
             </xpath>
         </field>
     </record>
@@ -81,6 +119,22 @@
                 <field name="bpsp_check_number"/>
                 <field name="bpsp_check_date" invisible="payment_type != 'outbound'"/>
                 <field name="bpsp_receipt_number" invisible="payment_type != 'inbound'"/>
+            </xpath>
+            <xpath expr="//sheet" position="inside">
+                <notebook>
+                    <page string="Voucher Lines" name="bpsp_voucher_lines">
+                        <field name="bpsp_line_ids">
+                            <list editable="bottom">
+                                <field name="sequence" widget="handle"/>
+                                <field name="name" string="Keterangan"/>
+                                <field name="check_number" string="No. Cek" column_invisible="parent.payment_type == 'inbound'"/>
+                                <field name="check_date" string="Tgl Cek" column_invisible="parent.payment_type == 'inbound'"/>
+                                <field name="receipt_number" string="No. Kwit." column_invisible="parent.payment_type != 'inbound'"/>
+                                <field name="amount" string="Jumlah" sum="Total"/>
+                            </list>
+                        </field>
+                    </page>
+                </notebook>
             </xpath>
         </field>
     </record>

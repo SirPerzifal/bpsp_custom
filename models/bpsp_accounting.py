@@ -1,11 +1,10 @@
-import base64
 import calendar
-import io
 import logging
+import textwrap
 from datetime import timedelta
 from decimal import Decimal, ROUND_HALF_UP
 
-from odoo import api, fields, models
+from odoo import Command, api, fields, models
 from odoo.exceptions import UserError
 
 _logger = logging.getLogger(__name__)
@@ -68,7 +67,7 @@ class ResCompany(models.Model):
 
     bpsp_payment_name_pattern = fields.Char(
         string='Payment Number Pattern',
-        default='{seq:03d}/{code}/{year}/{month_roman}',
+        default='{seq:03d}/{code}/{year}/{month}',
         help='Payment voucher number. Placeholders: {seq}, {code} (journal short code), '
              '{year}, {month}, {month_roman}. The sequence restarts every month per journal.',
     )
@@ -77,12 +76,22 @@ class ResCompany(models.Model):
         default=7,
         help='Create a To-Do activity on unpaid invoices / bills this many days before the due date. 0 = disabled.',
     )
+    bpsp_rounding_account_id = fields.Many2one(
+        'account.account',
+        string='Rounding Account',
+        help='Account used for manual invoice/bill rounding adjustments.',
+    )
     bpsp_invoice_city = fields.Char(string='Invoice City', help='City printed before the invoice date, e.g. "Batam".')
     bpsp_invoice_opening_text = fields.Text(string='Invoice Opening Text', default=DEFAULT_OPENING)
     bpsp_invoice_closing_text = fields.Text(string='Invoice Closing Text', default=DEFAULT_CLOSING)
+    bpsp_invoice_prepared_by = fields.Char(string='Invoice "Dibuat Oleh"')
     bpsp_invoice_checked_by = fields.Char(string='Invoice "Diperiksa Oleh"')
     bpsp_invoice_approved_by = fields.Char(string='Invoice "Disetujui Oleh"')
     bpsp_invoice_received_by = fields.Char(string='Invoice "Diterima Oleh"')
+    bpsp_voucher_prepared_by = fields.Char(string='Voucher "Dibuat Oleh"')
+    bpsp_voucher_approved_by = fields.Char(string='Voucher "Disetujui Oleh"')
+    bpsp_voucher_booked_by = fields.Char(string='Voucher "Dibukukan Oleh"')
+    bpsp_voucher_received_by = fields.Char(string='Voucher "Diterima Oleh"')
 
 
 class ResConfigSettings(models.TransientModel):
@@ -90,16 +99,22 @@ class ResConfigSettings(models.TransientModel):
 
     bpsp_payment_name_pattern = fields.Char(related='company_id.bpsp_payment_name_pattern', readonly=False)
     bpsp_due_reminder_days = fields.Integer(related='company_id.bpsp_due_reminder_days', readonly=False)
+    bpsp_rounding_account_id = fields.Many2one(related='company_id.bpsp_rounding_account_id', readonly=False)
     bpsp_invoice_city = fields.Char(related='company_id.bpsp_invoice_city', readonly=False)
     bpsp_invoice_opening_text = fields.Text(related='company_id.bpsp_invoice_opening_text', readonly=False)
     bpsp_invoice_closing_text = fields.Text(related='company_id.bpsp_invoice_closing_text', readonly=False)
+    bpsp_invoice_prepared_by = fields.Char(related='company_id.bpsp_invoice_prepared_by', readonly=False)
     bpsp_invoice_checked_by = fields.Char(related='company_id.bpsp_invoice_checked_by', readonly=False)
     bpsp_invoice_approved_by = fields.Char(related='company_id.bpsp_invoice_approved_by', readonly=False)
     bpsp_invoice_received_by = fields.Char(related='company_id.bpsp_invoice_received_by', readonly=False)
+    bpsp_voucher_prepared_by = fields.Char(related='company_id.bpsp_voucher_prepared_by', readonly=False)
+    bpsp_voucher_approved_by = fields.Char(related='company_id.bpsp_voucher_approved_by', readonly=False)
+    bpsp_voucher_booked_by = fields.Char(related='company_id.bpsp_voucher_booked_by', readonly=False)
+    bpsp_voucher_received_by = fields.Char(related='company_id.bpsp_voucher_received_by', readonly=False)
 
 
 # ---------------------------------------------------------------------------
-# Payment numbering: 001/BKT1/2026/XI, reset monthly per journal
+# Payment numbering: 001/BKT1/2026/12, reset monthly per journal
 # ---------------------------------------------------------------------------
 class AccountJournal(models.Model):
     _inherit = 'account.journal'
@@ -132,6 +147,20 @@ class AccountJournal(models.Model):
         return int(seq.next_by_id(sequence_date=date))
 
 
+class BpspPaymentLine(models.Model):
+    _name = 'bpsp.payment.line'
+    _description = 'BPSP Payment Voucher Line'
+    _order = 'sequence, id'
+
+    payment_id = fields.Many2one('account.payment', string='Payment', required=True, ondelete='cascade')
+    sequence = fields.Integer(default=10)
+    name = fields.Char(string='Keterangan', required=True)
+    check_number = fields.Char(string='No. Cek')
+    check_date = fields.Date(string='Tgl Cek')
+    receipt_number = fields.Char(string='No. Kwit.')
+    amount = fields.Float(string='Jumlah', digits=(16, 0))
+
+
 class AccountPayment(models.Model):
     _inherit = 'account.payment'
 
@@ -143,6 +172,7 @@ class AccountPayment(models.Model):
     bpsp_check_number = fields.Char(string='Cheque / BG / Transfer No.')
     bpsp_check_date = fields.Date(string='Cheque Date')
     bpsp_receipt_number = fields.Char(string='Receipt No. (Kwitansi)')
+    bpsp_line_ids = fields.One2many('bpsp.payment.line', 'payment_id', string='Voucher Lines')
 
     @api.depends('reconciled_invoice_ids', 'reconciled_bill_ids')
     def _compute_bpsp_project_id(self):
@@ -158,7 +188,6 @@ class AccountPayment(models.Model):
         legacy = self.browse()
         for pay in self:
             if pay.name:
-                # Already numbered (ours or legacy): keep untouched.
                 continue
             if pay.id and pay.state in ('in_process', 'paid') and pay.journal_id:
                 pay.name = pay._bpsp_build_payment_name()
@@ -172,10 +201,10 @@ class AccountPayment(models.Model):
         date = self.date or fields.Date.context_today(self)
         journal = self.journal_id
         seq = journal._bpsp_next_payment_seq(date)
-        pattern = self.company_id.bpsp_payment_name_pattern or '{seq:03d}/{code}/{year}/{month_roman}'
+        pattern = self.company_id.bpsp_payment_name_pattern or '{seq:03d}/{code}/{year}/{month}'
         values = {
             'seq': seq,
-            'code': journal.code or '',
+            'code': journal.code or journal.name,
             'year': date.year,
             'month': '%02d' % date.month,
             'month_roman': ROMAN_MONTHS[date.month - 1],
@@ -184,7 +213,7 @@ class AccountPayment(models.Model):
             return pattern.format(**values)
         except (KeyError, IndexError, ValueError):
             _logger.warning('Invalid BPSP payment pattern %r, using default', pattern)
-            return '{seq:03d}/{code}/{year}/{month_roman}'.format(**values)
+            return '{seq:03d}/{code}/{year}/{month}'.format(**values)
 
     # -- voucher printing helpers ------------------------------------------
     def _bpsp_voucher_description(self):
@@ -198,8 +227,28 @@ class AccountPayment(models.Model):
             parts.append('(%s)' % ', '.join(refs))
         return '\n'.join(parts) or (self.partner_id.name or '')
 
+    @staticmethod
+    def _bpsp_wrap_description(text, width=42):
+        """Split long description into multiple table rows instead of wrapping inside one row."""
+        lines = []
+        for raw_line in (text or '').splitlines() or ['']:
+            wrapped = textwrap.wrap(
+                raw_line.strip(), width=width, break_long_words=True, break_on_hyphens=False
+            )
+            lines.extend(wrapped or [''])
+        return lines or ['']
+
+    @staticmethod
+    def _bpsp_voucher_signatories(company, fallback_user_name=''):
+        return [
+            ('Dibuat Oleh :', company.bpsp_voucher_prepared_by or fallback_user_name or ''),
+            ('Disetujui Oleh :', company.bpsp_voucher_approved_by or ''),
+            ('Dibukukan Oleh :', company.bpsp_voucher_booked_by or ''),
+            ('Diterima Oleh :', company.bpsp_voucher_received_by or ''),
+        ]
+
     def _bpsp_voucher_groups(self):
-        """One voucher per (payment type, partner); each payment is one row."""
+        """One voucher per (payment type, partner); long descriptions overflow onto next rows."""
         groups = {}
         for pay in self.sorted(lambda p: (p.date or fields.Date.today(), p.id)):
             key = (pay.payment_type, pay.partner_id.id, pay.company_id.id)
@@ -208,34 +257,74 @@ class AccountPayment(models.Model):
         result = []
         for (ptype, _partner, _company), pays in groups.items():
             first = pays[0]
+            company = first.company_id
             journals = pays.mapped('journal_id')
             checks = [p.bpsp_check_number for p in pays if p.bpsp_check_number]
             bank = ', '.join(journals.mapped('name'))
+            raw_items = []
+            for p in pays:
+                if p.bpsp_line_ids:
+                    for line in p.bpsp_line_ids:
+                        raw_items.append({
+                            'description': line.name or '',
+                            'check_number': line.check_number or p.bpsp_check_number or '',
+                            'check_date': (line.check_date or p.bpsp_check_date).strftime('%d/%m/%Y')
+                            if (line.check_date or p.bpsp_check_date) else '',
+                            'receipt_number': line.receipt_number or p.bpsp_receipt_number or '',
+                            'amount': line.amount,
+                        })
+                else:
+                    raw_items.append({
+                        'description': p._bpsp_voucher_description(),
+                        'check_number': p.bpsp_check_number or '',
+                        'check_date': p.bpsp_check_date.strftime('%d/%m/%Y') if p.bpsp_check_date else '',
+                        'receipt_number': p.bpsp_receipt_number or '',
+                        'amount': p.amount,
+                    })
+
+            rows = []
+            for idx, item in enumerate(raw_items, 1):
+                desc_lines = self._bpsp_wrap_description(item['description'])
+                for line_idx, desc_line in enumerate(desc_lines):
+                    is_first = line_idx == 0
+                    rows.append({
+                        'no': '%02d' % idx if is_first else '',
+                        'description': desc_line,
+                        'check_number': item['check_number'] if is_first else '',
+                        'check_date': item['check_date'] if is_first else '',
+                        'receipt_number': item['receipt_number'] if is_first else '',
+                        'amount': bpsp_fmt_amount(item['amount']) if is_first else '',
+                    })
+
+            total_amount = sum(pays.mapped('amount'))
             result.append({
                 'payments': pays,
-                'company': first.company_id,
+                'company': company,
                 'is_inbound': ptype == 'inbound',
                 'number': ', '.join(n for n in pays.mapped('name') if n),
                 'date': bpsp_fmt_date(max(pays.mapped('date'))),
                 'project': ', '.join(pays.mapped('bpsp_project_id.name')),
                 'check': '%s (%s)' % (bank, ', '.join(checks)) if checks else bank,
                 'partner': first.partner_id.name or '',
-                'rows': [{
-                    'description': p._bpsp_voucher_description(),
-                    'check_number': p.bpsp_check_number or '',
-                    'check_date': p.bpsp_check_date.strftime('%d/%m/%Y') if p.bpsp_check_date else '',
-                    'receipt_number': p.bpsp_receipt_number or '',
-                    'amount': bpsp_fmt_amount(p.amount),
-                } for p in pays],
-                'total': bpsp_fmt_amount(sum(pays.mapped('amount'))),
-                'terbilang': bpsp_terbilang(sum(pays.mapped('amount'))),
+                'rows': rows,
+                'total': bpsp_fmt_amount(total_amount),
+                'terbilang': bpsp_terbilang(total_amount),
+                'signatories': self._bpsp_voucher_signatories(
+                    company, fallback_user_name=(first.create_uid or self.env.user).name
+                ),
             })
         return result
 
 
 # ---------------------------------------------------------------------------
-# Invoice: SPK link, subject, due-date reminder, DOCX print
+# Invoice: SPK link, subject, due-date reminder, rounding, PDF & voucher print
 # ---------------------------------------------------------------------------
+class AccountMoveLine(models.Model):
+    _inherit = 'account.move.line'
+
+    bpsp_is_rounding_line = fields.Boolean(string='Is BPSP Rounding Line', copy=False)
+
+
 class AccountMove(models.Model):
     _inherit = 'account.move'
 
@@ -245,6 +334,69 @@ class AccountMove(models.Model):
     )
     bpsp_subject = fields.Char(string='Perihal', help='Subject line printed on the invoice letter.')
     bpsp_due_reminder_done = fields.Boolean(string='Due Reminder Created', copy=False)
+    bpsp_rounding_amount = fields.Monetary(
+        string='Pembulatan', currency_field='currency_id', copy=False,
+        help='Manual rounding adjustment added after subtotal.',
+    )
+    bpsp_rounding_note = fields.Char(
+        string='Catatan Pembulatan', copy=False,
+        help='Internal rounding note (not shown on printed reports).',
+    )
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        moves = super().create(vals_list)
+        if not self.env.context.get('skip_bpsp_rounding_sync'):
+            moves.filtered(lambda m: m.bpsp_rounding_amount)._bpsp_sync_rounding_line()
+        return moves
+
+    def write(self, vals):
+        if 'invoice_date_due' in vals and 'bpsp_due_reminder_done' not in vals:
+            vals = dict(vals, bpsp_due_reminder_done=False)
+        res = super().write(vals)
+        if 'bpsp_rounding_amount' in vals and not self.env.context.get('skip_bpsp_rounding_sync'):
+            self._bpsp_sync_rounding_line()
+        return res
+
+    def _bpsp_sync_rounding_line(self):
+        for move in self:
+            if move.move_type not in ('out_invoice', 'out_refund', 'in_invoice', 'in_refund'):
+                continue
+            if move.state != 'draft':
+                continue
+            rounding_line = move.invoice_line_ids.filtered(lambda l: l.bpsp_is_rounding_line)
+            amt = move.bpsp_rounding_amount or 0.0
+            if not amt:
+                if rounding_line:
+                    move.with_context(skip_bpsp_rounding_sync=True).write({
+                        'invoice_line_ids': [Command.delete(l.id) for l in rounding_line],
+                    })
+                continue
+
+            account = move.company_id.bpsp_rounding_account_id
+            if not account:
+                raise UserError(self.env._(
+                    'Please configure a Rounding Account in Settings -> Invoicing -> BPSP Accounting.'
+                ))
+            if rounding_line:
+                move.with_context(skip_bpsp_rounding_sync=True).write({
+                    'invoice_line_ids': [Command.update(rounding_line[0].id, {
+                        'price_unit': amt,
+                        'account_id': account.id,
+                    })],
+                })
+            else:
+                move.with_context(skip_bpsp_rounding_sync=True).write({
+                    'invoice_line_ids': [Command.create({
+                        'name': 'Pembulatan',
+                        'quantity': 1.0,
+                        'price_unit': amt,
+                        'account_id': account.id,
+                        'tax_ids': [Command.clear()],
+                        'sequence': 9999,
+                        'bpsp_is_rounding_line': True,
+                    })],
+                })
 
     @api.model
     def _cron_bpsp_due_date_reminder(self):
@@ -276,229 +428,114 @@ class AccountMove(models.Model):
                 )
                 move.bpsp_due_reminder_done = True
 
-    def write(self, vals):
-        if 'invoice_date_due' in vals and 'bpsp_due_reminder_done' not in vals:
-            vals = dict(vals, bpsp_due_reminder_done=False)
-        return super().write(vals)
-
-    # -- DOCX ---------------------------------------------------------------
-    def action_bpsp_print_invoice_docx(self):
+    # -- Invoice PDF & Voucher Penerimaan from Invoice ---------------------
+    def action_bpsp_print_invoice_pdf(self):
         self.ensure_one()
         if self.move_type not in ('out_invoice', 'out_refund'):
-            raise UserError(self.env._('The DOCX invoice is only available for customer invoices.'))
-        content = self._bpsp_render_invoice_docx()
-        filename = 'Invoice - %s.docx' % (self.name or 'Draft').replace('/', '_')
-        attachment = self.env['ir.attachment'].create({
-            'name': filename,
-            'type': 'binary',
-            'datas': base64.b64encode(content),
-            'res_model': self._name,
-            'res_id': self.id,
-            'mimetype': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-        })
-        return {
-            'type': 'ir.actions.act_url',
-            'url': '/web/content/%s?download=true' % attachment.id,
-            'target': 'self',
-        }
+            raise UserError(self.env._('The invoice printout is only available for customer invoices.'))
+        return self.env.ref('bpsp_custom.action_report_bpsp_invoice_pdf').report_action(self)
 
-    def _bpsp_invoice_docx_lines(self):
-        lines = self.invoice_line_ids.filtered(lambda l: l.display_type == 'product')
-        return [{
+    def action_bpsp_print_voucher_penerimaan(self):
+        self.ensure_one()
+        if self.move_type not in ('out_invoice', 'out_refund'):
+            raise UserError(self.env._('Voucher Penerimaan is only available for customer invoices.'))
+        payments = self._get_reconciled_payments().filtered(lambda p: p.payment_type == 'inbound')
+        if payments:
+            return self.env.ref('bpsp_custom.action_report_bpsp_payment_voucher').report_action(payments)
+        return self.env.ref('bpsp_custom.action_report_bpsp_invoice_voucher').report_action(self)
+
+    def _bpsp_invoice_pdf_data(self):
+        self.ensure_one()
+        company = self.company_id
+        spk = self.bpsp_spk_id
+        job = (spk.job_name or ', '.join(spk.discipline_ids.mapped('name'))) if spk else ''
+        item_lines = self.invoice_line_ids.filtered(
+            lambda l: l.display_type == 'product' and not l.bpsp_is_rounding_line
+        )
+        rows = [{
             'name': (l.name or l.product_id.name or '').split('\n')[0].strip(),
             'uom': l.product_uom_id.name or '',
             'qty': bpsp_fmt_qty(l.quantity),
             'price': bpsp_fmt_amount(l.price_unit),
             'subtotal': bpsp_fmt_amount(l.price_subtotal),
-        } for l in lines]
+        } for l in item_lines]
 
-    def _bpsp_render_invoice_docx(self):
-        try:
-            import docx
-            from docx.enum.table import WD_TABLE_ALIGNMENT
-            from docx.enum.text import WD_ALIGN_PARAGRAPH
-            from docx.oxml import OxmlElement
-            from docx.oxml.ns import qn
-            from docx.shared import Cm, Pt
-        except ImportError as e:
-            raise UserError(self.env._('Python library "python-docx" is not installed on the server.')) from e
+        subtotal = bpsp_round_idr(sum(item_lines.mapped('price_subtotal')))
+        rounding = bpsp_round_idr(self.bpsp_rounding_amount)
+        total_after_rounding = subtotal + rounding
+        tax = bpsp_round_idr(Decimal(total_after_rounding) * Decimal(str(INVOICE_TAX_PERCENT)) / Decimal('100'))
+        net = total_after_rounding - tax
+        inv_date = self.invoice_date or fields.Date.context_today(self)
+        city_prefix = (company.bpsp_invoice_city + ', ') if company.bpsp_invoice_city else ''
 
-        self.ensure_one()
-        company = self.company_id
-        doc = docx.Document()
-        section = doc.sections[0]
-        section.page_width, section.page_height = Cm(21.0), Cm(29.7)
-        section.left_margin, section.right_margin = Cm(2.0), Cm(2.0)
-        section.top_margin, section.bottom_margin = Cm(1.2), Cm(1.2)
-        normal = doc.styles['Normal']
-        normal.font.name = 'Calibri'
-        normal.font.size = Pt(12)
-        normal.paragraph_format.space_after = Pt(0)
-        normal.paragraph_format.space_before = Pt(0)
-
-        def para(text='', bold=False, size=None, align=None, space_after=0):
-            p = doc.add_paragraph()
-            if text:
-                run = p.add_run(text)
-                run.bold = bold
-                if size:
-                    run.font.size = Pt(size)
-            if align is not None:
-                p.alignment = align
-            p.paragraph_format.space_after = Pt(space_after)
-            return p
-
-        def set_cell_borders(cell, size=8):
-            tcPr = cell._tc.get_or_add_tcPr()
-            borders = OxmlElement('w:tcBorders')
-            for edge in ('top', 'left', 'bottom', 'right'):
-                el = OxmlElement('w:%s' % edge)
-                el.set(qn('w:val'), 'single')
-                el.set(qn('w:sz'), str(size))
-                el.set(qn('w:color'), '000000')
-                borders.append(el)
-            tcPr.append(borders)
-
-        def cell_text(cell, text, bold=False, align=None):
-            cell.text = ''
-            p = cell.paragraphs[0]
-            run = p.add_run(text or '')
-            run.bold = bold
-            if align is not None:
-                p.alignment = align
-
-        def label_line(label, value):
-            p = doc.add_paragraph()
-            p.paragraph_format.tab_stops.add_tab_stop(Cm(4.5))
-            p.add_run(label + '\t' + ': ' + (value or ''))
-            return p
-
-        # ---- Header (letterhead, as Contoh INV.docx) ------------------------
-        head = doc.add_table(rows=1, cols=2)
-        head.autofit = False
-        logo_cell, text_cell = head.rows[0].cells
-        logo_cell.width, text_cell.width = Cm(3.2), Cm(13.8)
-        if company.logo:
-            try:
-                logo_cell.paragraphs[0].add_run().add_picture(
-                    io.BytesIO(base64.b64decode(company.logo)), width=Cm(2.8))
-            except Exception:  # noqa: BLE001 - unsupported logo format
-                _logger.info('Company logo could not be embedded in DOCX')
-        p = text_cell.paragraphs[0]
-        r = p.add_run(company.name or '')
-        r.bold = True
-        r.font.size = Pt(16)
         street = ', '.join(x for x in (company.street, company.street2) if x)
         city_line = ', '.join(x for x in (company.city, company.state_id.name) if x)
         contact = ', '.join(x for x in (
             ('Telp. %s' % company.phone) if company.phone else '',
             ('Email: %s' % company.email) if company.email else '') if x)
-        for txt, bold in ((street, False), (city_line, False), (contact, True)):
-            if txt:
-                rp = text_cell.add_paragraph()
-                rr = rp.add_run(txt)
-                rr.bold = bold
-        # separator line under the letterhead
-        sep = para()
-        pPr = sep._p.get_or_add_pPr()
-        pbdr = OxmlElement('w:pBdr')
-        bottom = OxmlElement('w:bottom')
-        bottom.set(qn('w:val'), 'single')
-        bottom.set(qn('w:sz'), '12')
-        bottom.set(qn('w:color'), '000000')
-        pbdr.append(bottom)
-        pPr.append(pbdr)
-        para()
 
-        # ---- Letter --------------------------------------------------------
-        label_line('Invoice No.', self.name if self.name and self.name != '/' else '')
-        label_line('Perihal', self.bpsp_subject or '')
-        para()
-        para('Kepada Yth.')
-        para(self.partner_id.commercial_partner_id.name or self.partner_id.name or '')
-        para()
-        opening = company.bpsp_invoice_opening_text or DEFAULT_OPENING
-        for chunk in opening.split('\n'):
-            para(chunk, align=WD_ALIGN_PARAGRAPH.JUSTIFY)
-        spk = self.bpsp_spk_id
-        job = ''
-        if spk:
-            job = spk.job_name or ', '.join(spk.discipline_ids.mapped('name'))
-        label_line('Proyek', spk.project_id.name if spk else '')
-        label_line('Pekerjaan', job)
-        label_line('Nomor SPK', spk.name if spk else '')
-        para()
-        para('Dengan rincian sebagai berikut :')
+        return {
+            'company': company,
+            'street': street,
+            'city_line': city_line,
+            'contact': contact,
+            'invoice_no': self.name if self.name and self.name != '/' else '',
+            'subject': self.bpsp_subject or '',
+            'partner_name': self.partner_id.commercial_partner_id.name or self.partner_id.name or '',
+            'opening_paragraphs': (company.bpsp_invoice_opening_text or DEFAULT_OPENING).split('\n'),
+            'project_name': spk.project_id.name if spk else '',
+            'job_name': job,
+            'spk_name': spk.name if spk else '',
+            'rows': rows,
+            'total_fmt': bpsp_fmt_amount(subtotal),
+            'has_rounding': bool(rounding),
+            'rounding_fmt': bpsp_fmt_amount(rounding),
+            'tax_label': 'Pajak (%s%%)' % ('%g' % INVOICE_TAX_PERCENT),
+            'tax_fmt': bpsp_fmt_amount(tax),
+            'net_fmt': bpsp_fmt_amount(net),
+            'closing_paragraphs': (company.bpsp_invoice_closing_text or DEFAULT_CLOSING).split('\n'),
+            'date_line': '%s%s' % (city_prefix, bpsp_fmt_date(inv_date)),
+            'signatories': [
+                ('Dibuat Oleh', company.bpsp_invoice_prepared_by or (self.invoice_user_id or self.create_uid or self.env.user).name),
+                ('Diperiksa Oleh', company.bpsp_invoice_checked_by or ''),
+                ('Disetujui Oleh', company.bpsp_invoice_approved_by or ''),
+                ('Diterima Oleh', company.bpsp_invoice_received_by or ''),
+            ],
+        }
 
-        # ---- Lines table ---------------------------------------------------
-        rows = self._bpsp_invoice_docx_lines()
-        table = doc.add_table(rows=1, cols=6)
-        table.alignment = WD_TABLE_ALIGNMENT.CENTER
-        widths = [Cm(1.2), Cm(6.3), Cm(1.8), Cm(2.0), Cm(2.7), Cm(3.0)]
-        headers = ['No.', 'Item Pekerjaan', 'Satuan', 'Luasan', 'Harga Satuan', 'Jumlah']
-        R = WD_ALIGN_PARAGRAPH.RIGHT
-        C = WD_ALIGN_PARAGRAPH.CENTER
-        for i, h in enumerate(headers):
-            cell = table.rows[0].cells[i]
-            cell_text(cell, h, bold=True, align=C)
-        for idx, row in enumerate(rows, 1):
-            cells = table.add_row().cells
-            cell_text(cells[0], '%s.' % idx, align=C)
-            cell_text(cells[1], row['name'])
-            cell_text(cells[2], row['uom'], align=C)
-            cell_text(cells[3], row['qty'], align=R)
-            cell_text(cells[4], row['price'], align=R)
-            cell_text(cells[5], row['subtotal'], align=R)
-        total = bpsp_round_idr(self.amount_untaxed)
-        tax = bpsp_round_idr(Decimal(total) * Decimal(str(INVOICE_TAX_PERCENT)) / Decimal('100'))
-        net = total - tax
-        for label, value, bold in (
-            ('Total', total, True),
-            ('Pajak (%s%%)' % ('%g' % INVOICE_TAX_PERCENT), tax, False),
-            ('Net', net, True),
-        ):
-            cells = table.add_row().cells
-            merged = cells[1].merge(cells[4])
-            cell_text(merged, label, bold=bold, align=C)
-            cell_text(cells[5], bpsp_fmt_amount(value), bold=bold, align=R)
-        for row in table.rows:
-            for i, cell in enumerate(row.cells):
-                cell.width = widths[i]
-                set_cell_borders(cell)
-
-        para()
-        para()
-        closing = company.bpsp_invoice_closing_text or DEFAULT_CLOSING
-        for chunk in closing.split('\n'):
-            para(chunk, align=WD_ALIGN_PARAGRAPH.JUSTIFY)
-        inv_date = self.invoice_date or fields.Date.context_today(self)
-        para('%s%s' % ((company.bpsp_invoice_city + ', ') if company.bpsp_invoice_city else '',
-                       bpsp_fmt_date(inv_date)))
-        para()
-
-        # ---- Signature boxes (bordered, 4 columns) -------------------------
-        sign = doc.add_table(rows=1, cols=4)
-        sign.alignment = WD_TABLE_ALIGNMENT.CENTER
-        names = [
-            ('Dibuat Oleh', (self.invoice_user_id or self.create_uid or self.env.user).name),
-            ('Diperiksa Oleh', company.bpsp_invoice_checked_by or ''),
-            ('Disetujui Oleh', company.bpsp_invoice_approved_by or ''),
-            ('Diterima Oleh', company.bpsp_invoice_received_by or ''),
-        ]
-        for i, (title, name) in enumerate(names):
-            cell = sign.rows[0].cells[i]
-            cell.width = Cm(4.25)
-            set_cell_borders(cell)
-            cell_text(cell, title, align=C)
-            for _ in range(5):
-                cell.add_paragraph()
-            np_ = cell.add_paragraph()
-            np_.alignment = C
-            np_.add_run(name or '')
-
-        buf = io.BytesIO()
-        doc.save(buf)
-        return buf.getvalue()
+    def _bpsp_invoice_voucher_groups(self):
+        """Fallback inbound voucher payload when printing Voucher Penerimaan directly from an unpaid Invoice."""
+        Payment = self.env['account.payment']
+        result = []
+        for inv in self:
+            company = inv.company_id
+            desc = inv.bpsp_subject or ('Pembayaran %s' % (inv.name or ''))
+            desc_lines = Payment._bpsp_wrap_description(desc)
+            rows = [{
+                'no': '01' if i == 0 else '',
+                'description': line,
+                'check_number': '',
+                'check_date': '',
+                'receipt_number': inv.name or '',
+                'amount': bpsp_fmt_amount(inv.amount_total) if i == 0 else '',
+            } for i, line in enumerate(desc_lines)]
+            result.append({
+                'payments': self.env['account.payment'],
+                'company': company,
+                'is_inbound': True,
+                'number': inv.name if inv.name and inv.name != '/' else '',
+                'date': bpsp_fmt_date(inv.invoice_date or fields.Date.context_today(inv)),
+                'project': inv.bpsp_spk_id.project_id.name if inv.bpsp_spk_id else '',
+                'check': inv.payment_reference or '',
+                'partner': inv.partner_id.name or '',
+                'rows': rows,
+                'total': bpsp_fmt_amount(inv.amount_total),
+                'terbilang': bpsp_terbilang(inv.amount_total),
+                'signatories': Payment._bpsp_voucher_signatories(
+                    company, fallback_user_name=(inv.invoice_user_id or inv.create_uid or self.env.user).name
+                ),
+            })
+        return result
 
 
 class ConstructionSpk(models.Model):
