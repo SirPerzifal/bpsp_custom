@@ -3,5 +3,6 @@
     <function model="res.company" name="_bpsp_apply_foundation"/>
     <function model="res.company" name="_bpsp_seed_purchase_groups"/>
     <function model="res.company" name="_bpsp_hide_unused_menus"/>
+    <function model="res.company" name="_bpsp_migrate_accounting_defaults"/>
 </odoo>
 

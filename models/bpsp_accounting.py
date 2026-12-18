@@ -93,6 +93,34 @@ class ResCompany(models.Model):
     bpsp_voucher_booked_by = fields.Char(string='Voucher "Dibukukan Oleh"')
     bpsp_voucher_received_by = fields.Char(string='Voucher "Diterima Oleh"')
 
+    @api.model
+    def _bpsp_migrate_accounting_defaults(self):
+        """Upgrade-safe migration: numeric month in payment pattern & PPh 4(2) 2.65% tax group."""
+        old_pattern = '{seq:03d}/{code}/{year}/{month_roman}'
+        new_pattern = '{seq:03d}/{code}/{year}/{month}'
+        companies = self.sudo().search([('bpsp_payment_name_pattern', '=', old_pattern)])
+        if companies:
+            companies.write({'bpsp_payment_name_pattern': new_pattern})
+
+        Tax = self.env['account.tax'].sudo()
+        TaxGroup = self.env['account.tax.group'].sudo()
+        pph_taxes = Tax.search(['|', ('name', 'ilike', '2.65'), ('name', 'ilike', 'PPh 4(2)')])
+        for tax in pph_taxes:
+            if tax.tax_group_id and '2.65' in (tax.tax_group_id.name or ''):
+                continue
+            country = tax.country_id or tax.company_id.account_fiscal_country_id
+            grp = TaxGroup.search([
+                ('name', '=', 'PPh 4(2) 2.65%'),
+                ('company_id', '=', tax.company_id.id),
+            ], limit=1)
+            if not grp:
+                grp = TaxGroup.create({
+                    'name': 'PPh 4(2) 2.65%',
+                    'company_id': tax.company_id.id,
+                    'country_id': country.id if country else False,
+                })
+            tax.tax_group_id = grp.id
+
 
 class ResConfigSettings(models.TransientModel):
     _inherit = 'res.config.settings'
@@ -173,6 +201,28 @@ class AccountPayment(models.Model):
     bpsp_check_date = fields.Date(string='Cheque Date')
     bpsp_receipt_number = fields.Char(string='Receipt No. (Kwitansi)')
     bpsp_line_ids = fields.One2many('bpsp.payment.line', 'payment_id', string='Voucher Lines')
+
+    @api.onchange('bpsp_line_ids')
+    def _onchange_bpsp_line_ids(self):
+        for pay in self:
+            if pay.bpsp_line_ids:
+                pay.amount = sum(pay.bpsp_line_ids.mapped('amount'))
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        payments = super().create(vals_list)
+        for pay, vals in zip(payments, vals_list):
+            if pay.state == 'draft' and pay.bpsp_line_ids and not vals.get('amount'):
+                pay.amount = sum(pay.bpsp_line_ids.mapped('amount'))
+        return payments
+
+    def write(self, vals):
+        res = super().write(vals)
+        if 'bpsp_line_ids' in vals and 'amount' not in vals:
+            for pay in self:
+                if pay.state == 'draft' and pay.bpsp_line_ids:
+                    pay.amount = sum(pay.bpsp_line_ids.mapped('amount'))
+        return res
 
     @api.depends('reconciled_invoice_ids', 'reconciled_bill_ids')
     def _compute_bpsp_project_id(self):
@@ -288,7 +338,7 @@ class AccountPayment(models.Model):
                 for line_idx, desc_line in enumerate(desc_lines):
                     is_first = line_idx == 0
                     rows.append({
-                        'no': '%02d' % idx if is_first else '',
+                        'no': str(idx) if is_first else '',
                         'description': desc_line,
                         'check_number': item['check_number'] if is_first else '',
                         'check_date': item['check_date'] if is_first else '',
@@ -296,7 +346,10 @@ class AccountPayment(models.Model):
                         'amount': bpsp_fmt_amount(item['amount']) if is_first else '',
                     })
 
-            total_amount = sum(pays.mapped('amount'))
+            total_amount = sum(
+                sum(p.bpsp_line_ids.mapped('amount')) if p.bpsp_line_ids else p.amount
+                for p in pays
+            )
             result.append({
                 'payments': pays,
                 'company': company,
@@ -375,9 +428,18 @@ class AccountMove(models.Model):
 
             account = move.company_id.bpsp_rounding_account_id
             if not account:
-                raise UserError(self.env._(
-                    'Please configure a Rounding Account in Settings -> Invoicing -> BPSP Accounting.'
-                ))
+                Account = self.env['account.account'].sudo()
+                account = Account.search([
+                    ('company_ids', 'in', [move.company_id.id]),
+                    ('account_type', 'in', ('income_other', 'expense')),
+                    ('deprecated', '=', False),
+                ], limit=1)
+                if account:
+                    move.company_id.sudo().bpsp_rounding_account_id = account.id
+                else:
+                    raise UserError(self.env._(
+                        'Please configure a Rounding Account in Settings -> Invoicing -> BPSP Accounting.'
+                    ))
             if rounding_line:
                 move.with_context(skip_bpsp_rounding_sync=True).write({
                     'invoice_line_ids': [Command.update(rounding_line[0].id, {
@@ -462,9 +524,18 @@ class AccountMove(models.Model):
 
         subtotal = bpsp_round_idr(sum(item_lines.mapped('price_subtotal')))
         rounding = bpsp_round_idr(self.bpsp_rounding_amount)
-        total_after_rounding = subtotal + rounding
-        tax = bpsp_round_idr(Decimal(total_after_rounding) * Decimal(str(INVOICE_TAX_PERCENT)) / Decimal('100'))
-        net = total_after_rounding - tax
+        tax_rows = []
+        tax_lines = self.line_ids.filtered(lambda l: l.display_type == 'tax')
+        grouped_taxes = {}
+        for tl in tax_lines:
+            tname = tl.tax_line_id.name or tl.name or 'Pajak'
+            grouped_taxes[tname] = grouped_taxes.get(tname, 0.0) + (tl.amount_currency * self.direction_sign)
+        for tname, tamt in grouped_taxes.items():
+            tax_rows.append({
+                'label': tname,
+                'amount_fmt': bpsp_fmt_amount(tamt),
+            })
+        grand_total = bpsp_round_idr(self.amount_total)
         inv_date = self.invoice_date or fields.Date.context_today(self)
         city_prefix = (company.bpsp_invoice_city + ', ') if company.bpsp_invoice_city else ''
 
@@ -487,19 +558,18 @@ class AccountMove(models.Model):
             'job_name': job,
             'spk_name': spk.name if spk else '',
             'rows': rows,
-            'total_fmt': bpsp_fmt_amount(subtotal),
+            'subtotal_fmt': bpsp_fmt_amount(subtotal),
             'has_rounding': bool(rounding),
             'rounding_fmt': bpsp_fmt_amount(rounding),
-            'tax_label': 'Pajak (%s%%)' % ('%g' % INVOICE_TAX_PERCENT),
-            'tax_fmt': bpsp_fmt_amount(tax),
-            'net_fmt': bpsp_fmt_amount(net),
+            'tax_rows': tax_rows,
+            'total_fmt': bpsp_fmt_amount(grand_total),
             'closing_paragraphs': (company.bpsp_invoice_closing_text or DEFAULT_CLOSING).split('\n'),
             'date_line': '%s%s' % (city_prefix, bpsp_fmt_date(inv_date)),
             'signatories': [
-                ('Dibuat Oleh', company.bpsp_invoice_prepared_by or (self.invoice_user_id or self.create_uid or self.env.user).name),
-                ('Diperiksa Oleh', company.bpsp_invoice_checked_by or ''),
-                ('Disetujui Oleh', company.bpsp_invoice_approved_by or ''),
-                ('Diterima Oleh', company.bpsp_invoice_received_by or ''),
+                ('Dibuat oleh', company.bpsp_invoice_prepared_by or (self.invoice_user_id or self.create_uid or self.env.user).name),
+                ('Diperiksa oleh', company.bpsp_invoice_checked_by or ''),
+                ('Disetujui oleh', company.bpsp_invoice_approved_by or ''),
+                ('Diterima oleh', company.bpsp_invoice_received_by or ''),
             ],
         }
 
@@ -512,7 +582,7 @@ class AccountMove(models.Model):
             desc = inv.bpsp_subject or ('Pembayaran %s' % (inv.name or ''))
             desc_lines = Payment._bpsp_wrap_description(desc)
             rows = [{
-                'no': '01' if i == 0 else '',
+                'no': '1' if i == 0 else '',
                 'description': line,
                 'check_number': '',
                 'check_date': '',

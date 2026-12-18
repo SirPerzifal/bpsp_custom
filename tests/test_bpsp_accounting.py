@@ -217,7 +217,17 @@ class TestBpspAccounting(TransactionCase):
         self.assertEqual(len(activities_after), 1)
 
     def test_03_invoice_pdf_printout_and_rounding(self):
-        """Invoice PDF renders SPK, 2% tax, manual rounding (without note), 4 signatories, and Voucher Penerimaan."""
+        """Invoice PDF renders SPK, actual invoice taxes, manual rounding (without note), 4 signatories, and Voucher Penerimaan."""
+        tax_pph = self.env['account.tax'].create({
+            'name': 'PPh 4(2) 2.65% Test',
+            'type_tax_use': 'sale',
+            'amount_type': 'percent',
+            'amount': -2.65,
+            'company_id': self.company.id,
+        })
+        self.env['res.company']._bpsp_migrate_accounting_defaults()
+        self.assertEqual(tax_pph.tax_group_id.name, 'PPh 4(2) 2.65%')
+
         inv = self.env['account.move'].create({
             'move_type': 'out_invoice',
             'partner_id': self.partner_cust.id,
@@ -232,14 +242,15 @@ class TestBpspAccounting(TransactionCase):
                 'quantity': 100.0,
                 'price_unit': 100000.0,
                 'account_id': self.acc_income.id,
-                'tax_ids': [(5, 0, 0)],
+                'tax_ids': [(6, 0, [tax_pph.id])],
             })],
         })
         rounding_lines = inv.invoice_line_ids.filtered(lambda l: l.bpsp_is_rounding_line)
         self.assertEqual(len(rounding_lines), 1)
         self.assertEqual(rounding_lines.price_unit, 500.0)
         self.assertEqual(rounding_lines.account_id, self.acc_rounding)
-        self.assertEqual(inv.amount_total, 10000500.0)
+        # 10,000,000 - 265,000 (2.65% PPh) + 500 (rounding) = 9,735,500
+        self.assertEqual(inv.amount_total, 9735500.0)
 
         inv.action_post()
 
@@ -256,8 +267,10 @@ class TestBpspAccounting(TransactionCase):
         self.assertIn('Villa Foresta Test', html)
         self.assertIn('Tagihan Progres Termin 1', html)
         self.assertIn('Pembulatan', html)
-        self.assertIn('Pajak (2%)', html)
+        self.assertIn('PPh 4(2) 2.65% Test', html)
         self.assertIn('10.000.000', html)
+        self.assertIn('-265.000', html)
+        self.assertIn('9.735.500', html)
         self.assertIn('500', html)
         self.assertNotIn('INTERNAL_ROUNDING_NOTE_SECRET', html)
         for name in ('Rini Prepared', 'Budi Checked', 'Andi Approved', 'Siti Received'):
@@ -280,7 +293,6 @@ class TestBpspAccounting(TransactionCase):
             'payment_type': 'outbound',
             'partner_type': 'supplier',
             'partner_id': self.partner_vend.id,
-            'amount': 13355734.0,
             'date': date(2026, 12, 8),
             'journal_id': self.journal_bkt1.id,
             'bpsp_project_id': self.project.id,
@@ -293,6 +305,8 @@ class TestBpspAccounting(TransactionCase):
                 'amount': 13355734.0,
             })],
         })
+        # Amount auto-synced from Voucher Lines even when omitted
+        self.assertEqual(out1.amount, 13355734.0)
         out1.action_post()
 
         in1 = Payment.create({
@@ -312,7 +326,7 @@ class TestBpspAccounting(TransactionCase):
         self.assertEqual(len(groups), 1)
         # Long description (>42 chars) must split into >1 table rows, with amount only on row 1
         self.assertGreater(len(groups[0]['rows']), 1)
-        self.assertEqual(groups[0]['rows'][0]['no'], '01')
+        self.assertEqual(groups[0]['rows'][0]['no'], '1')
         self.assertEqual(groups[0]['rows'][1]['no'], '')
         self.assertEqual(groups[0]['rows'][1]['amount'], '')
 

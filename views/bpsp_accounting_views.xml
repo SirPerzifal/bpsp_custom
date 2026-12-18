@@ -99,8 +99,8 @@
                 <field name="bpsp_spk_id" invisible="move_type not in ('out_invoice', 'out_refund', 'in_invoice', 'in_refund')"
                        options="{'no_create': True}"/>
             </xpath>
-            <xpath expr="//field[@name='tax_totals']" position="after">
-                <group col="2" class="mt8" invisible="move_type not in ('out_invoice', 'out_refund', 'in_invoice', 'in_refund')">
+            <xpath expr="//field[@name='narration']" position="before">
+                <group string="Pembulatan (Internal)" invisible="move_type not in ('out_invoice', 'out_refund', 'in_invoice', 'in_refund')">
                     <field name="bpsp_rounding_amount" readonly="state != 'draft'"/>
                     <field name="bpsp_rounding_note" placeholder="Catatan internal pembulatan (tidak dicetak)..."/>
                 </group>
