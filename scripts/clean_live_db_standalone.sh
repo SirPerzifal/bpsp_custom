@@ -71,6 +71,8 @@ transactional_tables = [
     'account_move',
     'purchase_order_line',
     'purchase_order',
+    'mrp_workorder',
+    'mrp_unbuild',
     'mrp_production',
     'mrp_bom_line',
     'mrp_bom',

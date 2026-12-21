@@ -67,6 +67,8 @@ transactional_tables = [
     'purchase_order_line',
     'purchase_order',
     # Manufacturing & Inventory
+    'mrp_workorder',
+    'mrp_unbuild',
     'mrp_production',
     'mrp_bom_line',
     'mrp_bom',
