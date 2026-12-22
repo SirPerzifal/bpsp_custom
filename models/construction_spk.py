@@ -205,7 +205,7 @@ class ConstructionSPK(models.Model):
     location_name = fields.Char(string='Location')
     work_volume = fields.Float(string='Work Volume', digits='Product Unit')
     work_uom_id = fields.Many2one('uom.uom', string='Volume UoM')
-    contract_type = fields.Char(string='Contract Type', default='Lump Sum')
+    contract_type = fields.Char(string='Contract Type', default='Borong Upah')
     partner_tax_type = fields.Selection(
         [('person', 'Perorangan'), ('company', 'Company')],
         string='Tipe Pajak Kontraktor',

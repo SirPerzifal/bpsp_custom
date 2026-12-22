@@ -11,16 +11,23 @@
                 </div>
 
                 <p class="mb-1">Yang Bertandatangan Dibawah Ini:</p>
+                <t t-set="signatory_is_director" t-value="'director' in o._get_approval_steps() and o.director_id"/>
                 <table class="table table-borderless table-sm w-100 mb-1" style="margin-bottom: 4px;">
                     <tr>
                         <td style="width: 22%; padding: 1px 0;">Nama</td>
                         <td style="width: 3%; padding: 1px 0;">:</td>
-                        <td style="padding: 1px 0;"><span t-field="o.user_id.name"/></td>
+                        <td style="padding: 1px 0;">
+                            <span t-if="signatory_is_director" t-field="o.director_id.name"/>
+                            <span t-else="" t-field="o.user_id.name"/>
+                        </td>
                     </tr>
                     <tr>
                         <td style="padding: 1px 0;">Jabatan</td>
                         <td style="padding: 1px 0;">:</td>
-                        <td style="padding: 1px 0;"><span t-field="o.user_job_title"/></td>
+                        <td style="padding: 1px 0;">
+                            <span t-if="signatory_is_director">Direktur</span>
+                            <span t-else="" t-field="o.user_job_title"/>
+                        </td>
                     </tr>
                     <tr>
                         <td style="padding: 1px 0;">Alamat</td>
@@ -85,7 +92,7 @@
                         <td style="padding: 1px 0;">&#8226;</td>
                         <td style="padding: 1px 0;">Terbilang</td>
                         <td style="padding: 1px 0;">:</td>
-                        <td class="fw-bold fst-italic" style="padding: 1px 0;"><span t-field="o.amount_words"/></td>
+                        <td class="fw-bold" style="padding: 1px 0;"><span t-field="o.amount_words"/></td>
                     </tr>
                     <tr>
                         <td style="padding: 1px 0;">&#8226;</td>
@@ -204,10 +211,6 @@
             <t t-set="layout_document_title"/>
             <div class="page" style="font-size: 10px; color: #000; font-family: Arial, Helvetica, sans-serif; font-weight: 400;">
                 <hr class="mt-0 mb-2" style="border-top: 2px solid #000; opacity: 1;"/>
-                <div t-if="o.work_notes" class="mb-3">
-                    <div>Catatan:</div>
-                    <div t-field="o.work_notes" t-options="{'widget': 'text'}"/>
-                </div>
                 <div class="text-center mb-2">
                     <div class="fw-bold" style="font-size: 11px;">Lampiran RAB <span t-field="o.job_name"/></div>
                     <div class="fw-bold" style="font-size: 11px;">SPK No <span t-field="o.name"/></div>
@@ -303,6 +306,11 @@
                         </tr>
                     </tbody>
                 </table>
+
+                <div t-if="o.work_notes" class="mt-2 mb-3">
+                    <div>Catatan:</div>
+                    <div t-field="o.work_notes" t-options="{'widget': 'text'}"/>
+                </div>
 
                 <div class="mt-2 fst-italic" style="font-size: 9.5px;">
                     <div t-field="o.attachment_note"/>
