@@ -14,6 +14,34 @@
         <field name="dpi">96</field>
     </record>
 
+    <record id="paperformat_spk_portrait" model="report.paperformat">
+        <field name="name">BPSP SPK Agreement (A4 Portrait)</field>
+        <field name="default" eval="False"/>
+        <field name="format">A4</field>
+        <field name="orientation">Portrait</field>
+        <field name="margin_top">12</field>
+        <field name="margin_bottom">15</field>
+        <field name="margin_left">12</field>
+        <field name="margin_right">12</field>
+        <field name="header_line" eval="False"/>
+        <field name="header_spacing">0</field>
+        <field name="dpi">96</field>
+    </record>
+
+    <record id="paperformat_spk_landscape" model="report.paperformat">
+        <field name="name">BPSP SPK RAB (A4 Landscape)</field>
+        <field name="default" eval="False"/>
+        <field name="format">A4</field>
+        <field name="orientation">Landscape</field>
+        <field name="margin_top">12</field>
+        <field name="margin_bottom">15</field>
+        <field name="margin_left">12</field>
+        <field name="margin_right">12</field>
+        <field name="header_line" eval="False"/>
+        <field name="header_spacing">0</field>
+        <field name="dpi">96</field>
+    </record>
+
     <record id="action_report_spk_agreement" model="ir.actions.report">
         <field name="name">SPK Agreement</field>
         <field name="model">construction.spk</field>
@@ -23,7 +51,7 @@
         <field name="print_report_name">'SPK - %s' % (object.name)</field>
         <field name="binding_model_id" ref="model_construction_spk"/>
         <field name="binding_type">report</field>
-        <field name="paperformat_id" ref="paperformat_spk"/>
+        <field name="paperformat_id" ref="paperformat_spk_portrait"/>
     </record>
 
     <record id="action_report_spk_rab" model="ir.actions.report">
@@ -35,7 +63,7 @@
         <field name="print_report_name">'SPK RAB - %s' % (object.name)</field>
         <field name="binding_model_id" ref="model_construction_spk"/>
         <field name="binding_type">report</field>
-        <field name="paperformat_id" ref="paperformat_spk"/>
+        <field name="paperformat_id" ref="paperformat_spk_landscape"/>
     </record>
 
     <record id="action_report_spk_addendum" model="ir.actions.report">

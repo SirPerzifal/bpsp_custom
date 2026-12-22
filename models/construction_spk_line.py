@@ -24,7 +24,13 @@ class ConstructionSPKLine(models.Model):
     )
     name = fields.Text(string='Work Description', required=True)
     is_subitem = fields.Boolean(string='Sub-item', default=False)
-    unit_qty = fields.Float(string='Jumlah Unit', digits=(16, 2), default=0.0)
+    unit_qty = fields.Float(
+        string='Jumlah Unit',
+        digits=(16, 2),
+        compute='_compute_unit_qty',
+        store=True,
+        readonly=False,
+    )
     uom_id = fields.Many2one('uom.uom', string='UoM')
     qty = fields.Float(string='Volume / Qty', digits='Product Unit')
     price_upah = fields.Monetary(string='Labor Price')
@@ -43,6 +49,14 @@ class ConstructionSPKLine(models.Model):
     notes = fields.Text(string='Notes')
     currency_id = fields.Many2one(related='spk_id.currency_id')
     company_id = fields.Many2one(related='spk_id.company_id', store=True)
+
+    @api.depends('spk_id.total_units_count')
+    def _compute_unit_qty(self):
+        for line in self:
+            if line.spk_id and line.spk_id.total_units_count > 0:
+                line.unit_qty = float(line.spk_id.total_units_count)
+            elif not line.unit_qty:
+                line.unit_qty = 0.0
 
     @api.depends('spk_id.discipline_line_ids.discipline_id')
     def _compute_discipline_id(self):

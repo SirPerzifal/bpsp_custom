@@ -1,9 +1,34 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
+    <template id="report_spk_company_header">
+        <table class="w-100 mb-2" style="border-collapse: collapse;">
+            <tr>
+                <td style="width: 18%; vertical-align: middle; padding: 0;">
+                    <img t-if="o.company_id.logo" t-att-src="image_data_uri(o.company_id.logo)"
+                         style="max-height: 80px; max-width: 140px;" alt="Logo"/>
+                </td>
+                <td style="width: 82%; vertical-align: middle; padding-left: 12px;">
+                    <div class="fw-bold" style="font-size: 16px;" t-field="o.company_id.name"/>
+                    <div style="font-size: 10px; line-height: 1.3;">
+                        <span t-if="o.company_id.street" t-field="o.company_id.street"/>
+                        <span t-if="o.company_id.street2">, <span t-field="o.company_id.street2"/></span>
+                        <span t-if="o.company_id.city">, <span t-field="o.company_id.city"/></span>
+                        <span t-if="o.company_id.state_id">, <span t-field="o.company_id.state_id.name"/></span>
+                    </div>
+                    <div style="font-size: 10px; line-height: 1.3;">
+                        <span t-if="o.company_id.phone">Telp. <span t-field="o.company_id.phone"/></span>
+                        <span t-if="o.company_id.phone and o.company_id.email"> | </span>
+                        <span t-if="o.company_id.email">Email: <span t-field="o.company_id.email"/></span>
+                    </div>
+                </td>
+            </tr>
+        </table>
+    </template>
+
     <template id="report_spk_agreement_document">
-        <t t-call="web.external_layout">
-            <t t-set="layout_document_title"/>
+        <t t-call="web.basic_layout">
             <div class="page" style="font-size: 10.5px; line-height: 1.35; color: #000; font-family: Arial, Helvetica, sans-serif; font-weight: 400;">
+                <t t-call="bpsp_custom.report_spk_company_header"/>
                 <hr class="mt-0 mb-2" style="border-top: 2px solid #000; opacity: 1;"/>
                 <div class="text-center mb-2">
                     <div class="fw-bold" style="font-size: 14px;">Surat Perintah Kerja</div>
@@ -207,9 +232,9 @@
     </template>
 
     <template id="report_spk_rab_document">
-        <t t-call="web.external_layout">
-            <t t-set="layout_document_title"/>
+        <t t-call="web.basic_layout">
             <div class="page" style="font-size: 10px; color: #000; font-family: Arial, Helvetica, sans-serif; font-weight: 400;">
+                <t t-call="bpsp_custom.report_spk_company_header"/>
                 <hr class="mt-0 mb-2" style="border-top: 2px solid #000; opacity: 1;"/>
                 <div class="text-center mb-2">
                     <div class="fw-bold" style="font-size: 11px;">Lampiran RAB <span t-field="o.job_name"/></div>
