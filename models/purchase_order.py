@@ -118,12 +118,12 @@ class PurchaseOrder(models.Model):
             suffix_tpl = ''
 
         try:
-            prefix = prefix_tpl.format(project=project_code, year=year, month=f"{month:02d}")
+            prefix = prefix_tpl.format(project=project_code, year=year, month=month)
         except Exception:
             prefix = f"PO/{project_code}/{year}/"
 
         try:
-            suffix = suffix_tpl.format(project=project_code, year=year, month=f"{month:02d}")
+            suffix = suffix_tpl.format(project=project_code, year=year, month=month)
         except Exception:
             suffix = ""
 
@@ -148,7 +148,7 @@ class PurchaseOrder(models.Model):
             return pattern.format(
                 project=project_code,
                 year=year,
-                month=f"{month:02d}",
+                month=month,
                 seq=next_seq,
             )
         except Exception:
