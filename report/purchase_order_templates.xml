@@ -6,7 +6,7 @@
         <field name="format">A4</field>
         <field name="orientation">Portrait</field>
         <field name="margin_top">8</field>
-        <field name="margin_bottom">10</field>
+        <field name="margin_bottom">38</field>
         <field name="margin_left">4</field>
         <field name="margin_right">4</field>
         <field name="header_line" eval="False"/>
@@ -237,17 +237,24 @@
             <div t-if="o.bpsp_receiver_info" class="mt-2" style="font-family: Arial, Helvetica, sans-serif; font-weight: 400;">
                 <strong t-esc="'Penerima: '"/><span t-field="o.bpsp_receiver_info"/>
             </div>
-            <div class="row mt-4 bpsp_po_page" style="page-break-inside: avoid !important; break-inside: avoid !important;">
-                <div class="col-6"/>
-                <div class="col-6 text-center">
-                    <div>Disetujui oleh,</div>
-                    <div style="height: 60px; display: flex; align-items: center; justify-content: center;">
-                        <img t-if="o.bpsp_po_signature" t-att-src="image_data_uri(o.bpsp_po_signature)" style="max-height: 55px; max-width: 160px;"/>
+        </xpath>
+        <xpath expr="//div[hasclass('page')]" position="after">
+            <div class="footer bpsp_po_page" style="font-family: Arial, Helvetica, sans-serif; font-size: 11px; width: 100%;">
+                <div style="display: table; width: 100%; border: 0 !important;">
+                    <div style="display: table-cell; width: 65%; vertical-align: bottom; font-size: 10px; color: #555; border: 0 !important;">
+                        Dicetak oleh: <span t-esc="user.name"/> / <span t-esc="context_timestamp(datetime.datetime.now()).strftime('%d/%m/%Y %H:%M')"/>
                     </div>
-                    <div>
-                        <t t-if="o.bpsp_po_signed_by" t-esc="o.bpsp_po_signed_by.name"/>
-                        <t t-elif="o.bpsp_po_approved_by" t-esc="o.bpsp_po_approved_by.name"/>
-                        <t t-else="">________________</t>
+                    <div style="display: table-cell; width: 35%; vertical-align: bottom; text-align: center; border: 0 !important;">
+                        <div>Disetujui oleh,</div>
+                        <div style="height: 55px; line-height: 55px;">
+                            <img t-if="o.bpsp_po_signature" t-att-src="image_data_uri(o.bpsp_po_signature)"
+                                 style="max-height: 50px; max-width: 150px; vertical-align: middle;"/>
+                        </div>
+                        <div>
+                            <t t-if="o.bpsp_po_signed_by" t-esc="o.bpsp_po_signed_by.name"/>
+                            <t t-elif="o.bpsp_po_approved_by" t-esc="o.bpsp_po_approved_by.name"/>
+                            <t t-else="">________________</t>
+                        </div>
                     </div>
                 </div>
             </div>
