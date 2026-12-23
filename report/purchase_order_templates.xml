@@ -1,6 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
     <template id="report_purchaseorder_document_bpsp" inherit_id="purchase.report_purchaseorder_document">
+        <xpath expr="//t[@t-call='web.external_layout']" position="attributes">
+            <attribute name="t-call">web.basic_layout</attribute>
+        </xpath>
+
         <xpath expr="//div[@class='page']" position="before">
             <t t-set="address"/>
             <t t-set="information_block"/>
@@ -21,6 +25,7 @@
                 }
             </style>
             <div class="bpsp_po_page">
+            <t t-call="bpsp_custom.report_spk_company_header"/>
             <hr class="mt-0 mb-3" style="border-top: 1px solid #333;"/>
             <div class="row mb-3">
                 <div class="col-6">
