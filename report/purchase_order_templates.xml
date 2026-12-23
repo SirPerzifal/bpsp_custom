@@ -55,11 +55,11 @@
                     margin-bottom: 8px !important;
                 }
                 .bpsp_po_page table.o_main_table thead th {
-                    border-bottom: 1.5px solid #000 !important;
+                    border-bottom: 1px solid #ccc !important;
                     padding: 6px 6px !important;
                 }
                 .bpsp_po_page table.o_main_table tbody td {
-                    border-bottom: 1px solid #ccc !important;
+                    border-bottom: none !important;
                     padding: 6px 6px !important;
                 }
                 .bpsp_po_page table.o_main_table th:first-child,
@@ -76,15 +76,16 @@
                 .bpsp_po_page #total .col-4 {
                     padding-right: 0 !important;
                 }
-                .bpsp_po_page table.o_total_table td:last-child {
-                    padding-right: 0 !important;
+                .bpsp_po_page table.o_total_table td {
+                    padding: 4px 0 !important;
                 }
                 .bpsp_po_page table.o_total_table tr.o_subtotal td {
-                    border-top: 1.5px solid #000 !important;
+                    border-top: 1px solid #000 !important;
+                    border-bottom: 1px solid #ccc !important;
                 }
                 .bpsp_po_page table.o_total_table tr.o_total td {
-                    border-top: 1.5px solid #000 !important;
-                    border-bottom: 1.5px solid #000 !important;
+                    border-top: 1px solid #000 !important;
+                    border-bottom: none !important;
                 }
             </style>
             <div class="bpsp_po_page">
