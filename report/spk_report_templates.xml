@@ -7,14 +7,14 @@
                      style="max-height: 85px; max-width: 150px; border: 0 !important;" alt="Logo"/>
             </div>
             <div style="display: table-cell; width: 78%; vertical-align: middle; padding-left: 12px; border: 0 !important;">
-                <div class="fw-bold" style="font-size: 16px;" t-field="o.company_id.name"/>
-                <div style="font-size: 10px; line-height: 1.3;">
+                <div class="fw-bold" style="font-size: 18px;" t-field="o.company_id.name"/>
+                <div style="font-size: 12px; line-height: 1.4;">
                     <span t-if="o.company_id.street" t-field="o.company_id.street"/>
                     <span t-if="o.company_id.street2">, <span t-field="o.company_id.street2"/></span>
                     <span t-if="o.company_id.city">, <span t-field="o.company_id.city"/></span>
                     <span t-if="o.company_id.state_id">, <span t-field="o.company_id.state_id.name"/></span>
                 </div>
-                <div style="font-size: 10px; line-height: 1.3;">
+                <div style="font-size: 12px; line-height: 1.4;">
                     <span t-if="o.company_id.phone">Telp. <span t-field="o.company_id.phone"/></span>
                     <span t-if="o.company_id.phone and o.company_id.email"> | </span>
                     <span t-if="o.company_id.email">Email: <span t-field="o.company_id.email"/></span>

@@ -49,6 +49,43 @@
                     padding-left: 0 !important;
                     padding-right: 10px !important;
                 }
+                .bpsp_po_page table.o_main_table {
+                    width: 100% !important;
+                    border-collapse: collapse !important;
+                    margin-bottom: 8px !important;
+                }
+                .bpsp_po_page table.o_main_table thead th {
+                    border-bottom: 1.5px solid #000 !important;
+                    padding: 6px 6px !important;
+                }
+                .bpsp_po_page table.o_main_table tbody td {
+                    border-bottom: 1px solid #ccc !important;
+                    padding: 6px 6px !important;
+                }
+                .bpsp_po_page table.o_main_table th:first-child,
+                .bpsp_po_page table.o_main_table td:first-child {
+                    padding-left: 0 !important;
+                }
+                .bpsp_po_page table.o_main_table th:last-child,
+                .bpsp_po_page table.o_main_table td:last-child {
+                    padding-right: 0 !important;
+                }
+                .bpsp_po_page #total {
+                    margin-top: 6px !important;
+                }
+                .bpsp_po_page #total .col-4 {
+                    padding-right: 0 !important;
+                }
+                .bpsp_po_page table.o_total_table td:last-child {
+                    padding-right: 0 !important;
+                }
+                .bpsp_po_page table.o_total_table tr.o_subtotal td {
+                    border-top: 1.5px solid #000 !important;
+                }
+                .bpsp_po_page table.o_total_table tr.o_total td {
+                    border-top: 1.5px solid #000 !important;
+                    border-bottom: 1.5px solid #000 !important;
+                }
             </style>
             <div class="bpsp_po_page">
             <t t-call="bpsp_custom.report_spk_company_header"/>
