@@ -207,20 +207,18 @@
                     </style>
 
                     <!-- Company Letterhead -->
-                    <table style="margin-bottom: 6px; border: none !important; border-collapse: collapse;">
-                        <tr style="border: none !important;">
-                            <td style="width: 22%; vertical-align: middle; border: none !important;">
-                                <img t-if="d['company'].logo" t-att-src="image_data_uri(d['company'].logo)"
-                                     style="max-height: 85px; max-width: 150px; border: none !important;" alt="Logo"/>
-                            </td>
-                            <td style="width: 78%; vertical-align: middle; padding-left: 10px; border: none !important;">
-                                <div style="font-size: 16px; font-weight: 700;" t-esc="d['company'].name or ''"/>
-                                <div t-if="d['street']" t-esc="d['street']"/>
-                                <div t-if="d['city_line']" t-esc="d['city_line']"/>
-                                <div t-if="d['contact']" style="font-weight: 700;" t-esc="d['contact']"/>
-                            </td>
-                        </tr>
-                    </table>
+                    <div style="display: table; width: 100%; margin-bottom: 6px; border: 0 !important;">
+                        <div style="display: table-cell; width: 22%; vertical-align: middle; border: 0 !important;">
+                            <img t-if="d['company'].logo" t-att-src="image_data_uri(d['company'].logo)"
+                                 style="max-height: 85px; max-width: 150px; border: 0 !important;" alt="Logo"/>
+                        </div>
+                        <div style="display: table-cell; width: 78%; vertical-align: middle; padding-left: 10px; border: 0 !important;">
+                            <div style="font-size: 16px; font-weight: 700;" t-esc="d['company'].name or ''"/>
+                            <div t-if="d['street']" t-esc="d['street']"/>
+                            <div t-if="d['city_line']" t-esc="d['city_line']"/>
+                            <div t-if="d['contact']" style="font-weight: 700;" t-esc="d['contact']"/>
+                        </div>
+                    </div>
                     <div style="border-bottom: 2px solid #000; margin-bottom: 12px;"/>
 
                     <!-- Header Info -->

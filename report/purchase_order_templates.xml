@@ -5,10 +5,10 @@
         <field name="default" eval="False"/>
         <field name="format">A4</field>
         <field name="orientation">Portrait</field>
-        <field name="margin_top">12</field>
-        <field name="margin_bottom">15</field>
-        <field name="margin_left">12</field>
-        <field name="margin_right">12</field>
+        <field name="margin_top">8</field>
+        <field name="margin_bottom">10</field>
+        <field name="margin_left">4</field>
+        <field name="margin_right">4</field>
         <field name="header_line" eval="False"/>
         <field name="header_spacing">0</field>
         <field name="dpi">96</field>
@@ -41,10 +41,18 @@
                 .bpsp_po_page strong, .bpsp_po_page th, .bpsp_po_page .fw-bold {
                     font-weight: 700 !important;
                 }
+                .bpsp_po_page .row {
+                    margin-left: 0 !important;
+                    margin-right: 0 !important;
+                }
+                .bpsp_po_page .col-6, .bpsp_po_page .col-4 {
+                    padding-left: 0 !important;
+                    padding-right: 10px !important;
+                }
             </style>
             <div class="bpsp_po_page">
             <t t-call="bpsp_custom.report_spk_company_header"/>
-            <hr class="mt-0 mb-3" style="border-top: 1px solid #333;"/>
+            <div style="border-bottom: 2px solid #000; margin-bottom: 10px; width: 100%;"/>
             <div class="row mb-3">
                 <div class="col-6">
                     <div><strong>Alamat Pengiriman:</strong></div>
